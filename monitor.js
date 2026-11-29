@@ -1,30 +1,30 @@
 /*!
- * Nabu · Monitor de fond pentru testul psiho-cognitiv (PERCLOS + calitatea datelor + raport structurat)
+ * Nabu · Background monitor for the psycho-cognitive test (PERCLOS + data quality + structured report)
  * --------------------------------------------------------------------------------------------------
- * Ce face:
- *   - pornește camera frontală ASCUNS când începe testul și o oprește când testul se termină;
- *   - măsoară oboseala obiectiv (PERCLOS: cât timp ochii stau închiși lent), pe minute și pe etape ale testului;
- *   - urmărește calitatea măsurătorii (față vizibilă, lumină, poziția camerei);
- *   - la final întoarce un RAPORT STRUCTURAT (JSON) + o variantă HTML gata de afișat.
- * Ce NU face: nu salvează și nu trimite imagini; nu detectează emoții, stres sau „minciuni”.
- * Singurul element vizibil cât rulează: un indicator mic „Cameră activă” (obligatoriu pentru transparență).
+ * What it does:
+ *   - starts the front camera HIDDEN when the test begins and stops it when the test ends;
+ *   - measures fatigue objectively (PERCLOS: how long the eyes stay slowly closed), per minute and per test stage;
+ *   - tracks measurement quality (face visible, light, camera position);
+ *   - at the end returns a STRUCTURED REPORT (JSON) + an HTML version ready to show.
+ * What it does NOT do: it does not save or send images; it does not detect emotions, stress or "lies".
+ * The only visible element while it runs: a small "Camera on" indicator (required for transparency).
  *
- * Utilizare (vezi și exemplul integrat în ASTRO-PSY):
+ * Usage (see also the example built into ASTRO-PSY):
  *   <script src="nabu-background-monitor.js"><\/script>
  *   const mon = NabuBackgroundMonitor.create({ astronaut: 'Ana' });
- *   if (await mon.requestConsent()) await mon.start({ test: 'ASTRO-PSY' });   // la „Începe testul”
- *   mon.mark('PVT');                                                         // opțional: etapa curentă
- *   const raport = await mon.stop({ selfReport: { kss: 6, sp: 4 }, testResults: { ... } }); // la final
- *   container.innerHTML = NabuBackgroundMonitor.renderReportHTML(raport);
+ *   if (await mon.requestConsent()) await mon.start({ test: 'ASTRO-PSY' });   // on "Start the test"
+ *   mon.mark('PVT');                                                         // optional: the current stage
+ *   const report = await mon.stop({ selfReport: { kss: 6, sp: 4 }, testResults: { ... } }); // at the end
+ *   container.innerHTML = NabuBackgroundMonitor.renderReportHTML(report);
  *
- * Fără cod de integrare (doar evenimente):
+ * Without integration code (events only):
  *   window.dispatchEvent(new CustomEvent('nabu:test-start', { detail: { astronaut: 'Ana' } }));
  *   window.dispatchEvent(new CustomEvent('nabu:test-mark',  { detail: { phase: 'PVT' } }));
  *   window.dispatchEvent(new CustomEvent('nabu:test-end',   { detail: { selfReport: {...}, testResults: {...} } }));
  *   window.addEventListener('nabu:report', e => console.log(e.detail));     // raportul final
  *
- * Dependențe: niciuna de instalat. MediaPipe Face Landmarker 0.10.14 se încarcă de pe CDN la primul start.
- * Camera funcționează doar pe https:// sau http://localhost (nu din file://).
+ * Dependencies: nothing to install. MediaPipe Face Landmarker 0.10.14 loads from the CDN on first start.
+ * The camera only works on https:// or http://localhost (not from file://).
  */
 (function (root) {
 'use strict';
@@ -36,14 +36,14 @@ const CFG = {
   closedThr: 0.80, reopenThr: 0.70, slowMs: 400, winMs: 60000, minValidFrac: 0.70, minWinMs: 20000,
   maxAngle: 25, maxDt: 250, warmupMs: 3000, closedRatio: 0.30, openQ: 0.60, closedQ: 0.02, blinkW: 0.20,
   refFrames: 1800, fps: 15, perclosAbs: 15, zFlag: 1.5, minBaseline: 3, sdFloor: 1.0,
-  // încadrarea ochilor (coordonate ale imaginii, 0..1): ochii trebuie să stea în acest chenar
+  // eye framing (image coordinates, 0..1): the eyes must stay inside this box
   frame: { xMin: 0.28, xMax: 0.72, yMin: 0.30, yMax: 0.72, wMin: 0.15, wMax: 0.65 },
-  frameOutMs: 1000,                   // ochii în afara chenarului atât timp → pop-up
-  frameBackMs: 500,                   // înapoi în chenar atât timp → pop-up-ul dispare
-  suspendAfterMs: 10000,              // pop-up-ul „Revino în încadrare” afișat atât timp → test suspendat, „Ești OK?”
+  frameOutMs: 1000,                   // eyes outside the box this long → pop-up
+  frameBackMs: 500,                   // back inside the box this long → the pop-up goes away
+  suspendAfterMs: 10000,              // the "Move back into frame" pop-up shown this long → test paused, "Are you OK?"
   suspendAnswerMs: 15000,
-  promptCooldownMs: 120000,           // Nabu (fundal): cel puțin 2 minute între două mesaje către astronaut             // timp de răspuns la „Ești OK?”; apoi echipa e notificată de urgență
-  qualityIssueFrac: 0.20,             // o problemă de cameră apare în raport dacă e prezentă în ≥ 20% din cadre
+  promptCooldownMs: 120000,           // Nabu (background): at least 2 minutes between two messages to the astronaut             // time to answer "Are you OK?"; then the crew is alerted
+  qualityIssueFrac: 0.20,             // a camera problem appears in the report if it is present in ≥ 20% of frames
   MP_VER: '0.10.14',
   MODEL: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
   KEY_HIST: 'nabu.bgmon.v1.history', KEY_CONSENT: 'nabu.bgmon.v1.consent', SCHEMA: 'nabu.cognitive-report/1'
@@ -57,7 +57,7 @@ const ls = {
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e){} }
 };
 
-/* ======================= 2. MOTORUL PERCLOS (pe minute și pe etape) ======================= */
+/* ======================= 2. THE PERCLOS ENGINE (per minute and per stage) ======================= */
 class Engine {
   constructor(){
     this.t0 = null; this.prevT = null; this.ref = []; this.openRef = null; this.closedRef = null; this.refTick = 0;
@@ -80,7 +80,7 @@ class Engine {
     const valid = f.face && f.ear != null && isFinite(f.ear) && Math.abs(f.yaw || 0) <= CFG.maxAngle && Math.abs(f.pitch || 0) <= CFG.maxAngle;
     if (f.face) this.faceFrames++;
     if (!valid) return;
-    // autocalibrare personală: „deschis” = deschiderea obișnuită; „închis” = învățat din clipiri
+    // personal self-calibration: "open" = the usual opening; "closed" = learned from blinks
     this.ref.push(f.ear); if (this.ref.length > CFG.refFrames) this.ref.shift();
     if (f.blink != null){ this.blinkRef.push(f.blink); if (this.blinkRef.length > CFG.refFrames) this.blinkRef.shift(); }
     if (this.openRef === null || ++this.refTick % 15 === 0){
@@ -115,7 +115,7 @@ class Engine {
     if (this.closed) this.endClosure(this.prevT);
     const all = [...this.windows, this.win].filter(w => w.totalMs > 0);
     const perMinute = all.map(w => ({ minute: w.i + 1, ...Engine.stat(w, CFG.minWinMs * CFG.minValidFrac) }));
-    const merged = {};                                            // etapele cu același nume se adună
+    const merged = {};                                            // stages with the same name are added together
     for (const p of this.phases){ if (!p.totalMs) continue; const m = merged[p.name] || (merged[p.name] = { name: p.name, totalMs: 0, validMs: 0, closedMs: 0, blinks: 0, slow: 0 });
       ['totalMs', 'validMs', 'closedMs', 'blinks', 'slow'].forEach(k => m[k] += p[k]); }
     const perPhase = Object.values(merged).map(p => ({ phase: p.name, ...Engine.stat(p, 15000) }));
@@ -160,7 +160,7 @@ const QUALITY_TIPS = {
   small: 'Bring the device closer or use a higher-resolution camera.'
 };
 
-/* ======================= 4. SURSE: camera (MediaPipe) și simulare ======================= */
+/* ======================= 4. SOURCES: camera (MediaPipe) and simulation ======================= */
 const R_EYE = [33, 160, 158, 133, 153, 144], L_EYE = [362, 385, 387, 263, 373, 380];
 const LID_R = [[159, 145], [158, 153]], LID_L = [[386, 374], [385, 380]], IRIS_R = [469, 470, 471, 472], IRIS_L = [474, 475, 476, 477];
 function ear(L, idx, W, H){ const p = idx.map(i => ({ x: L[i].x * W, y: L[i].y * H })), d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); const h = d(p[0], p[3]); return h < 1e-6 ? null : (d(p[1], p[5]) + d(p[2], p[4])) / (2 * h); }
@@ -203,7 +203,7 @@ class CameraSource {
     let lm;
     try { lm = await loadLandmarker(); }
     catch (e){ const err = new Error('The face tracking model could not be downloaded. Check the internet connection.'); err.name = 'ModelError'; throw err; }
-    if (!this.stream) return;                                     // oprit între timp
+    if (!this.stream) return;                                     // stopped in the meantime
     let lastTs = -1;
     const tick = () => {
       if (!this.stream) return;
@@ -232,14 +232,14 @@ class CameraSource {
                          lookDown: avg(g('eyeLookDownLeft'), g('eyeLookDownRight')), lookUp: avg(g('eyeLookUpLeft'), g('eyeLookUpRight')), lum: this.lum, faceLum: this.faceLum } };
             if (this.focusOnEyes) this.focusOnEyes(eyeX, eyeY);
           }
-        } catch (e){ /* un cadru ratat nu oprește monitorul */ }
+        } catch (e){ /* a missed frame does not stop the monitor */ }
         onFrame(f);
       }
       this.timer = setTimeout(tick, 1000 / CFG.fps);
     };
     tick();
   }
-  /** Focus și expunere pe ochi, doar dacă dispozitivul permite (de ex. Chrome pe Android). */
+  /** Focus and exposure on the eyes, only if the device allows it (e.g. Chrome on Android). */
   setupFocus(track){
     let caps = {}; try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (e){}
     const adv = {};
@@ -269,7 +269,7 @@ class CameraSource {
 function* synthSignal(tired, seed){
   let s = seed || 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const dt = 1000 / CFG.fps; let t = 0, nextBlink = 1500, nextSlow = tired ? 6000 : Infinity, closeUntil = -1;
-  const awayFrom = tired ? 25000 : Infinity, awayTo = awayFrom + 20000;  // demo: ochii ies din chenar ~20 s (pop-up, apoi test suspendat)
+  const awayFrom = tired ? 25000 : Infinity, awayTo = awayFrom + 20000;  // demo: the eyes leave the box for ~20 s (pop-up, then the test is paused)
   while (true){
     if (t >= nextBlink && closeUntil < t){ closeUntil = t + 120 + rnd() * 80; nextBlink = t + (tired ? 2000 : 3000) + rnd() * 2500; }
     if (t >= nextSlow && closeUntil < t){ closeUntil = t + 600 + rnd() * 1600; nextSlow = t + 5000 + rnd() * 7000; }
@@ -354,7 +354,7 @@ function buildReport({ meta, fatigue, quality, selfReport, testResults, history,
   };
 }
 
-/* ======================= 6. AFIȘAREA RAPORTULUI (HTML) ======================= */
+/* ======================= 6. SHOWING THE REPORT (HTML) ======================= */
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function renderReportHTML(r){
   const col = { ok: ['#DFF2E7', '#1E7F4E'], warn: ['#FFF2CC', '#9A6B00'], bad: ['#FBE0E0', '#B42323'], info: ['#E9EDF4', '#5B6782'] }[r.summary.level] || ['#E9EDF4', '#5B6782'];
@@ -389,7 +389,7 @@ function renderReportHTML(r){
   return `<div class="nabu-report" style="display:grid;gap:14px;font:14px/1.5 system-ui,sans-serif;color:inherit">${parts.join('')}</div>`;
 }
 function downloadReport(r, kind = 'json'){
-  const name = `nabu-raport-${(r.astronaut || 'an astronaut').replace(/\W+/g, '_')}-${r.generatedAt.slice(0, 16).replace(/[:T]/g, '-')}`;
+  const name = `nabu-report-${(r.astronaut || 'an astronaut').replace(/\W+/g, '_')}-${r.generatedAt.slice(0, 16).replace(/[:T]/g, '-')}`;
   const blob = kind === 'html'
     ? new Blob([`<!DOCTYPE html><html lang="ro"><head><meta charset="utf-8"><title>Raport Nabu</title></head><body style="max-width:860px;margin:24px auto;padding:0 16px"><h1 style="font:600 22px system-ui">Raport Nabu · ${esc(r.astronaut)} · ${esc(new Date(r.generatedAt).toLocaleString('ro-RO'))}</h1>${renderReportHTML(r)}</body></html>`], { type: 'text/html' })
     : new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' });
@@ -397,7 +397,7 @@ function downloadReport(r, kind = 'json'){
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/* ======================= 7. ACORD ȘI INDICATOR ======================= */
+/* ======================= 7. CONSENT AND INDICATOR ======================= */
 function consentDialog(){
   return new Promise(resolve => {
     const w = document.createElement('div');
@@ -414,7 +414,7 @@ function consentDialog(){
     document.body.appendChild(w);
   });
 }
-/** Explică pe înțeles de ce nu a pornit camera. */
+/** Explains in plain words why the camera did not start. */
 function friendlyError(e){
   const n = e && e.name, m = (e && e.message) || String(e);
   if (n === 'NotAllowedError' || n === 'PermissionDeniedError') return 'camera access is blocked. Click the camera (or lock) icon in the address bar, choose “Allow”, reload the page and start the test again.';
@@ -425,7 +425,7 @@ function friendlyError(e){
   if (!window.isSecureContext) return 'the camera only works over https:// or http://localhost.';
   return m;
 }
-/** Mesaj vizibil câteva secunde, deasupra indicatorului. */
+/** A message shown for a few seconds, above the indicator. */
 function notice(text, ms){
   if (window.NABU_EMBED) return;
   let el = document.getElementById('nabu-bgmon-notice');
@@ -434,7 +434,7 @@ function notice(text, ms){
     el.addEventListener('click', () => el.remove()); document.body.appendChild(el); }
   el.textContent = text; clearTimeout(notice._t); notice._t = setTimeout(() => el.remove(), ms || 6000);
 }
-/** Verifică încadrarea ochilor. Întoarce { ok, msg }. Mesajele sunt pentru imaginea în oglindă (ca la un selfie). */
+/** Checks the eye framing. Returns { ok, msg }. The messages are for the mirrored image (like a selfie). */
 function frameCheck(g, F = CFG.frame){
   if (root.NABU_EMBED) return frameCheckEN(g, F);
   if (!g || !g.face || g.eyeX == null) return { ok: false, msg: `I can't see your eyes. Face the camera.` };
@@ -455,7 +455,7 @@ function frameCheckEN(g, F){
   if (y < F.yMin) m.push('lower your head a little ↑'); else if (y > F.yMax) m.push('raise your head a little ↓');
   return m.length ? { ok: false, msg: 'Your eyes left the camera view: ' + m.join(', ') + '.' } : { ok: true, msg: '' };
 }
-/** Chenarul din stânga sus: zona țintă și poziția ochilor (fără imagine video). */
+/** The top-left box: the target zone and the eye position (no video image). */
 const FrameUI = {
   el: null, cv: null, pop: null,
   show(){
@@ -479,7 +479,7 @@ const FrameUI = {
     c.strokeRect(F.xMin * W, F.yMin * H, (F.xMax - F.xMin) * W, (F.yMax - F.yMin) * H); c.setLineDash([]);
     if (g && g.face && g.eyes){
       c.fillStyle = ok ? '#5BD08F' : '#FF7A7A';
-      for (const e of g.eyes){ c.beginPath(); c.arc((1 - e.x) * W, e.y * H, 4, 0, Math.PI * 2); c.fill(); }   // în oglindă
+      for (const e of g.eyes){ c.beginPath(); c.arc((1 - e.x) * W, e.y * H, 4, 0, Math.PI * 2); c.fill(); }   // mirrored
     } else { c.fillStyle = '#FF9A9A'; c.font = '11px system-ui'; c.textAlign = 'center'; c.fillText('eyes not visible', W / 2, H / 2 + 4); }
   },
   popup(on, msg){
@@ -493,7 +493,7 @@ const FrameUI = {
     this.pop.innerHTML = `<div style="font-size:20px;font-weight:700;margin-bottom:6px">Back into the frame</div><div>${esc(msg)}</div><div style="font-size:12px;color:#5B6782;margin-top:6px">Keep your eyes inside the box at the top left. The test goes on.</div>`;
   }
 };
-/** Ecran complet „Ești OK? Test suspendat”: blochează testul, sună continuu, așteaptă răspunsul. */
+/** Full screen "Are you OK? Test paused": blocks the test, sounds continuously, waits for the answer. */
 const SuspendUI = {
   w: null, timers: [], keyBlock: null,
   close(){ this.timers.forEach(t => clearTimeout(t) || clearInterval(t)); this.timers = []; if (this.keyBlock){ window.removeEventListener('keydown', this.keyBlock, true); window.removeEventListener('keyup', this.keyBlock, true); this.keyBlock = null; } if (this.w){ this.w.remove(); this.w = null; } }
@@ -692,11 +692,11 @@ function create(opts = {}){
     get running(){ return !!run; },
     consent(){ return ls.get(CFG.KEY_CONSENT, null); },
     async requestConsent(){
-      const c = ls.get(CFG.KEY_CONSENT, null); if (c && c.accepted) return true;          // „Nu acum” = întreabă din nou data viitoare
+      const c = ls.get(CFG.KEY_CONSENT, null); if (c && c.accepted) return true;          // "Not now" = ask again next time
       const ok = await consentDialog(); ls.set(CFG.KEY_CONSENT, { accepted: ok, date: new Date().toISOString() }); return ok;
     },
     revokeConsent(){ ls.set(CFG.KEY_CONSENT, { accepted: false, date: new Date().toISOString() }); if (run) api.cancel(); },
-    /** Pornește monitorul ascuns. Întoarce { ok, reason }. Testul trebuie să meargă oricum, chiar dacă ok = false. */
+    /** Starts the hidden monitor. Returns { ok, reason }. The test must work anyway, even if ok = false. */
     async start(s = {}){
       if (run) api.cancel();
       const source = s.source || o.source;
@@ -745,14 +745,14 @@ function create(opts = {}){
         try { src.stop(); } catch (_){} indicator(false); FrameUI.hide(); notice('The camera did not start: ' + r.error, 12000); status('error'); return { ok: false, reason: r.error };
       }
     },
-    /** Starea de acum, pentru afișare live (Nabu): minutul curent, fața, cât de închiși sunt ochii. */
+    /** The current state, for a live display (Nabu): the current minute, the face, how closed the eyes are. */
     live(){ if (!run) return null; const e = run.engine, w = e.win, lf = run.lastFrame || {};
       return { face: !!lf.face && performance.now() - (lf.t || 0) < 1500, closure: Math.round((e.lastClosure || 0) * 100) / 100,
         minutePerclos: w.validMs > 5000 ? Math.round(1000 * w.closedMs / w.validMs) / 10 : null, minuteValidPct: w.totalMs ? Math.round(100 * w.validMs / w.totalMs) : 0,
         slowThisMinute: w.slow, blinksThisMinute: w.blinks, minuteSec: Math.round(w.totalMs / 1000) }; },
-    /** Marchează etapa curentă a testului (ex. „Chestionare”, „PVT”, „Sarcini cognitive”). */
+    /** Marks the current test stage (e.g. "Questionnaires", "PVT", "Cognitive tasks"). */
     mark(phase){ if (run) run.engine.setPhase(String(phase)); },
-    /** Oprește camera și întoarce raportul structurat. */
+    /** Stops the camera and returns the structured report. */
     async stop(extra = {}){
       if (!run) return null;
       const r = run; run = null; document.removeEventListener('visibilitychange', onVis);
@@ -771,7 +771,7 @@ function create(opts = {}){
       try { window.dispatchEvent(new CustomEvent('nabu:report', { detail: report })); } catch (e){}
       return report;
     },
-    /** Raport fără oprirea camerei (Nabu): închide măsurarea curentă și o reia imediat pe același flux video. */
+    /** A report without stopping the camera (Nabu): closes the current measurement and starts again at once on the same video stream. */
     async snapshot(extra = {}){
       if (!run) return null;
       const r = run;
@@ -792,7 +792,7 @@ function create(opts = {}){
       try { window.dispatchEvent(new CustomEvent('nabu:report', { detail: report })); } catch (e){}
       return report;
     },
-    /** Oprește fără raport (test abandonat). */
+    /** Stops without a report (test abandoned). */
     cancel(){ if (!run) return; const r = run; run = null; document.removeEventListener('visibilitychange', onVis); try { r.src.stop(); } catch (e){} indicator(false); FrameUI.hide(); SuspendUI.close(); status('cancelled'); },
     history(){ return ls.get(CFG.KEY_HIST, []).filter(h => h.astronaut === o.astronaut); },
     clearHistory(){ ls.set(CFG.KEY_HIST, []); }

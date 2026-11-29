@@ -32,7 +32,7 @@ function nback(box, finish) {
   for (let i = 0; i < N; i++) seq.push(i >= 2 && Math.random() < 0.33 ? seq[i - 2] : pick(SYM));
   let i = -1, pressed = false, hits = 0, fa = 0, miss = 0, cr = 0; const timers = [];
   box.innerHTML = `<div class="nf-arena" tabindex="0"><div class="nf-stim" aria-live="polite"></div><div class="nf-prog"></div></div>
-    <div class="nf-btns"><button class="primary nf-big" data-k="match">${L("Same as 2 back", "La fel ca acum 2")} <kbd>Space</kbd></button></div>`;
+    <div class="nf-btns"><button class="primary nf-big" data-k="match">${L("Same as 2 back")} <kbd>Space</kbd></button></div>`;
   const stim = box.querySelector(".nf-stim"), prog = box.querySelector(".nf-prog");
   const score = () => { if (i < 2) return; const target = seq[i] === seq[i - 2]; if (target) pressed ? hits++ : miss++; else pressed ? fa++ : cr++; };
   const step = () => {
@@ -52,8 +52,8 @@ function attention(box, finish) {
   const N = 24, trials = shuffle(Array.from({ length: N }, (_, k) => ({ dir: k % 2 ? "<" : ">", cong: k % 4 < 2 })));
   let k = -1, shown = 0; const rts = { c: [], i: [] }; let correct = 0; const timers = [];
   box.innerHTML = `<div class="nf-arena"><div class="nf-stim mono nf-arrows" aria-live="polite"></div><div class="nf-prog"></div></div>
-    <p class="muted small">${L("Which way does the middle arrow point? Ignore the others.", "Încotro arată săgeata din mijloc? Ignoră-le pe celelalte.")}</p>
-    <div class="nf-btns"><button class="secondary nf-big" data-k="<">◀ ${L("Left", "Stânga")} <kbd>←</kbd></button><button class="secondary nf-big" data-k=">">${L("Right", "Dreapta")} ▶ <kbd>→</kbd></button></div>`;
+    <p class="muted small">${L("Which way does the middle arrow point? Ignore the others.")}</p>
+    <div class="nf-btns"><button class="secondary nf-big" data-k="<">◀ ${L("Left")} <kbd>←</kbd></button><button class="secondary nf-big" data-k=">">${L("Right")} ▶ <kbd>→</kbd></button></div>`;
   const stim = box.querySelector(".nf-stim"), prog = box.querySelector(".nf-prog");
   const next = () => {
     k++; if (k >= N) {
@@ -84,8 +84,8 @@ function shapeSVG(cells, rot, mirror, cls = "") {
 function spatial(box, finish) {
   const N = 12; let k = -1, correct = 0, cur = null; const t0 = performance.now(), rts = [];
   box.innerHTML = `<div class="nf-arena nf-pair"></div><div class="nf-prog"></div>
-    <p class="muted small">${L("Is the right ship the same ship turned around, or its mirror image?", "Nava din dreapta este aceeași navă rotită sau imaginea ei în oglindă?")}</p>
-    <div class="nf-btns"><button class="secondary nf-big" data-k="same">${L("Same, turned", "Aceeași, rotită")} <kbd>S</kbd></button><button class="secondary nf-big" data-k="mirror">${L("Mirror", "Oglindă")} <kbd>M</kbd></button></div>`;
+    <p class="muted small">${L("Is the right ship the same ship turned around, or its mirror image?")}</p>
+    <div class="nf-btns"><button class="secondary nf-big" data-k="same">${L("Same, turned")} <kbd>S</kbd></button><button class="secondary nf-big" data-k="mirror">${L("Mirror")} <kbd>M</kbd></button></div>`;
   const arena = box.querySelector(".nf-arena"), prog = box.querySelector(".nf-prog");
   const next = () => {
     k++; if (k >= N) { const min = (performance.now() - t0) / 60000; return finish({ v: r1(correct / min), accuracy: Math.round(100 * correct / N), rt: Math.round(median(rts)) }); }
@@ -103,10 +103,10 @@ function spatial(box, finish) {
 function risk(box, finish) {
   const N = 10; let k = 0, pumps = 0, burstAt = 0, bank = 0; const kept = []; let bursts = 0;
   box.innerHTML = `<div class="nf-arena nf-tank"><div class="nf-gauge"><i></i></div><div class="nf-stim"></div><div class="nf-prog"></div></div>
-    <p class="muted small">${L("Each pump adds 1 point to the tank. Store the points before the tank bursts: a burst loses that tank's points. Each tank bursts at a different, random point.", "Fiecare pompare adaugă 1 punct în rezervor. Salvează punctele înainte să plesnească: dacă plesnește, pierzi punctele acelui rezervor. Fiecare rezervor plesnește în alt punct, la întâmplare.")}</p>
-    <div class="nf-btns"><button class="secondary nf-big" data-k="pump">${L("Pump", "Pompează")} <kbd>P</kbd></button><button class="primary nf-big" data-k="store">${L("Store", "Salvează")} <kbd>Enter</kbd></button></div>`;
+    <p class="muted small">${L("Each pump adds 1 point to the tank. Store the points before the tank bursts: a burst loses that tank's points. Each tank bursts at a different, random point.")}</p>
+    <div class="nf-btns"><button class="secondary nf-big" data-k="pump">${L("Pump")} <kbd>P</kbd></button><button class="primary nf-big" data-k="store">${L("Store")} <kbd>Enter</kbd></button></div>`;
   const g = box.querySelector(".nf-gauge i"), stim = box.querySelector(".nf-stim"), prog = box.querySelector(".nf-prog");
-  const paint = () => { g.style.height = Math.min(100, pumps * 3.1) + "%"; stim.textContent = `${pumps}`; prog.textContent = `${L("Tank", "Rezervor")} ${k + 1} / ${N} · ${L("stored", "salvate")} ${bank}`; };
+  const paint = () => { g.style.height = Math.min(100, pumps * 3.1) + "%"; stim.textContent = `${pumps}`; prog.textContent = `${L("Tank")} ${k + 1} / ${N} · ${L("stored")} ${bank}`; };
   const fresh = () => { pumps = 0; burstAt = 1 + Math.floor(Math.random() * 32); paint(); };
   const end = () => { k++; if (k >= N) return finish({ v: r1(kept.length ? kept.reduce((a, b) => a + b, 0) / kept.length : 0), bursts, points: bank }); fresh(); };
   const pump = () => { if (k >= N || pumps < 0) return; pumps++; if (pumps >= burstAt) { bursts++; stim.textContent = "💥"; g.style.height = "0"; setTimeout(end, 650); pumps = -999; return; } paint(); };
@@ -118,7 +118,7 @@ function risk(box, finish) {
 }
 
 // simple drawn faces: brows, eyes and mouth change with the emotion and its strength
-const EMO = { happy: ["Happy", "Fericit"], sad: ["Sad", "Trist"], angry: ["Angry", "Furios"], afraid: ["Afraid", "Speriat"], surprised: ["Surprised", "Surprins"], neutral: ["Neutral", "Neutru"] };
+const EMO = { happy: ["Happy"], sad: ["Sad"], angry: ["Angry"], afraid: ["Afraid"], surprised: ["Surprised"], neutral: ["Neutral"] };
 function faceSVG(e, s) {
   const m = { happy: `M35 66 Q50 ${66 + 14 * s} 65 66`, sad: `M35 ${70 + 4 * s} Q50 ${70 - 10 * s} 65 ${70 + 4 * s}`, angry: `M37 70 Q50 ${70 - 5 * s} 63 70`, afraid: `M38 70 Q50 ${64 + 2 * s} 62 70`, surprised: "", neutral: "M37 69 L63 69" }[e];
   const brow = { happy: [0, 0], sad: [-8 * s, 0], angry: [9 * s, 2], afraid: [-9 * s, -4 * s], surprised: [0, -7 * s], neutral: [0, 0] }[e];
@@ -153,7 +153,7 @@ function tileSVG({ n, a }) {
 }
 function reasoning(box, finish) {
   const N = 10; let k = -1, correct = 0, ans = null; const t0 = performance.now();
-  box.innerHTML = `<div class="nf-arena nf-seq"></div><div class="nf-prog"></div><p class="muted small">${L("Which tile comes next?", "Ce piesă urmează?")}</p><div class="nf-opts tiles"></div>`;
+  box.innerHTML = `<div class="nf-arena nf-seq"></div><div class="nf-prog"></div><p class="muted small">${L("Which tile comes next?")}</p><div class="nf-opts tiles"></div>`;
   const arena = box.querySelector(".nf-arena"), opts = box.querySelector(".nf-opts"), prog = box.querySelector(".nf-prog");
   const next = () => {
     k++; if (k >= N) { const min = (performance.now() - t0) / 60000; return finish({ v: r1(correct / min), accuracy: Math.round(100 * correct / N) }); }
@@ -165,7 +165,7 @@ function reasoning(box, finish) {
       .filter((w) => !(w.n === right.n && w.a === right.a)).slice(0, 3);
     const choices = shuffle([right, ...wrong]); ans = choices.indexOf(right);
     arena.innerHTML = seq.map(tileSVG).join("") + `<span class="nf-q">?</span>`; prog.textContent = `${k + 1} / ${N}`;
-    opts.innerHTML = choices.map((c, j) => `<button class="secondary" data-i="${j}" aria-label="${L("Option", "Varianta")} ${j + 1}">${tileSVG(c)}<kbd>${j + 1}</kbd></button>`).join("");
+    opts.innerHTML = choices.map((c, j) => `<button class="secondary" data-i="${j}" aria-label="${L("Option")} ${j + 1}">${tileSVG(c)}<kbd>${j + 1}</kbd></button>`).join("");
     opts.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => answer(+b.dataset.i)));
   };
   const answer = (i) => { if (ans == null) return; if (i === ans) correct++; ans = null; next(); };
@@ -176,7 +176,7 @@ function reasoning(box, finish) {
 
 function tracking(box, finish) {
   const DUR = 20000; let raf = 0, t0 = 0, px = null, py = null, sum = 0, n = 0;
-  box.innerHTML = `<div class="nf-arena nf-track" style="touch-action:none"><i class="nf-target"></i><div class="nf-stim small">${L("Press and hold here, then follow the light", "Apasă și ține aici, apoi urmărește lumina")}</div><div class="nf-prog"></div></div>`;
+  box.innerHTML = `<div class="nf-arena nf-track" style="touch-action:none"><i class="nf-target"></i><div class="nf-stim small">${L("Press and hold here, then follow the light")}</div><div class="nf-prog"></div></div>`;
   const ar = box.querySelector(".nf-arena"), dot = box.querySelector(".nf-target"), prog = box.querySelector(".nf-prog"), msg = box.querySelector(".nf-stim");
   const mv = (e) => { const r = ar.getBoundingClientRect(); px = (e.clientX - r.left) / r.width; py = (e.clientY - r.top) / r.height; };
   const frame = (now) => {
@@ -194,7 +194,7 @@ function tracking(box, finish) {
 
 function tapping(box, finish) {
   const N = 16; let k = -1, shown = 0, hits = 0, misses = 0; const times = [];
-  box.innerHTML = `<div class="nf-arena nf-taps" style="touch-action:manipulation"><button class="nf-dot" aria-label="${L("Target", "Țintă")}"></button><div class="nf-prog"></div></div>`;
+  box.innerHTML = `<div class="nf-arena nf-taps" style="touch-action:manipulation"><button class="nf-dot" aria-label="${L("Target")}"></button><div class="nf-prog"></div></div>`;
   const ar = box.querySelector(".nf-arena"), dot = box.querySelector(".nf-dot"), prog = box.querySelector(".nf-prog");
   const next = () => {
     k++; if (k >= N) { const mt = median(times) || 1500; return finish({ v: Math.round(mt * (1 + misses / N)), hits, misses, mt: Math.round(mt) }); }
@@ -208,22 +208,22 @@ function tapping(box, finish) {
 }
 
 export const TASKS = [
-  { id: "nback", name: ["Signal echo", "Ecoul semnalului"], dom: ["Working memory · 2-back", "Memorie de lucru · 2-back"], dir: 1, unit: "%", min: 1, run: nback,
-    how: ["Symbols appear one by one. Press when a symbol is the same as the one two steps back.", "Simbolurile apar pe rând. Apasă când simbolul este la fel cu cel de acum doi pași."] },
-  { id: "attention", name: ["Docking arrows", "Săgețile de andocare"], dom: ["Attention · flanker", "Atenție · flanker"], dir: -1, unit: "ms", min: 1, run: attention,
-    how: ["Answer the direction of the middle arrow, as fast and correctly as you can.", "Răspunde direcția săgeții din mijloc, cât de repede și corect poți."] },
-  { id: "spatial", name: ["Ship or mirror", "Navă sau oglindă"], dom: ["Spatial orientation · rotation", "Orientare spațială · rotație"], dir: 1, unit: "/min", min: 1, run: spatial,
-    how: ["Two ships. Is the right one the same ship turned, or a mirror image?", "Două nave. Cea din dreapta e aceeași navă rotită sau imaginea în oglindă?"] },
-  { id: "risk", name: ["Oxygen tanks", "Rezervoare de oxigen"], dom: ["Risk decisions · BART", "Decizii de risc · BART"], dir: 0, unit: "pumps", min: 1.5, run: risk,
-    how: ["Pump tanks for points and store them before they burst. There is no right answer: only a change from your usual style is noted.", "Pompează pentru puncte și salvează înainte să plesnească. Nu există răspuns corect: se notează doar o schimbare față de stilul tău obișnuit."] },
-  { id: "emotion", name: ["Crew faces", "Fețele echipajului"], dom: ["Emotion recognition", "Recunoașterea emoțiilor"], dir: 1, unit: "/min", min: 1, run: emotion,
-    how: ["Name the emotion on each face.", "Numește emoția de pe fiecare față."] },
-  { id: "reasoning", name: ["Pattern lock", "Lacătul cu model"], dom: ["Abstract reasoning", "Raționament abstract"], dir: 1, unit: "/min", min: 1.5, run: reasoning,
-    how: ["Find the rule in the row of tiles and pick the tile that comes next.", "Găsește regula din rândul de piese și alege piesa care urmează."] },
-  { id: "tracking", name: ["Steady hand", "Mâna sigură"], dom: ["Fine motor · tracking", "Motricitate fină · urmărire"], dir: -1, unit: "%", min: 0.5, run: tracking,
-    how: ["Keep your finger or pointer on the moving light for 20 seconds.", "Ține degetul sau cursorul pe lumina care se mișcă, timp de 20 de secunde."] },
-  { id: "tapping", name: ["Target taps", "Atinge ținta"], dom: ["Fine motor · tapping", "Motricitate fină · atingere"], dir: -1, unit: "ms", min: 0.5, run: tapping,
-    how: ["Tap each target as soon as it appears.", "Atinge fiecare țintă imediat ce apare."] },
+  { id: "nback", name: ["Signal echo"], dom: ["Working memory · 2-back"], dir: 1, unit: "%", min: 1, run: nback,
+    how: ["Symbols appear one by one. Press when a symbol is the same as the one two steps back."] },
+  { id: "attention", name: ["Docking arrows"], dom: ["Attention · flanker"], dir: -1, unit: "ms", min: 1, run: attention,
+    how: ["Answer the direction of the middle arrow, as fast and correctly as you can."] },
+  { id: "spatial", name: ["Ship or mirror"], dom: ["Spatial orientation · rotation"], dir: 1, unit: "/min", min: 1, run: spatial,
+    how: ["Two ships. Is the right one the same ship turned, or a mirror image?"] },
+  { id: "risk", name: ["Oxygen tanks"], dom: ["Risk decisions · BART"], dir: 0, unit: "pumps", min: 1.5, run: risk,
+    how: ["Pump tanks for points and store them before they burst. There is no right answer: only a change from your usual style is noted."] },
+  { id: "emotion", name: ["Crew faces"], dom: ["Emotion recognition"], dir: 1, unit: "/min", min: 1, run: emotion,
+    how: ["Name the emotion on each face."] },
+  { id: "reasoning", name: ["Pattern lock"], dom: ["Abstract reasoning"], dir: 1, unit: "/min", min: 1.5, run: reasoning,
+    how: ["Find the rule in the row of tiles and pick the tile that comes next."] },
+  { id: "tracking", name: ["Steady hand"], dom: ["Fine motor · tracking"], dir: -1, unit: "%", min: 0.5, run: tracking,
+    how: ["Keep your finger or pointer on the moving light for 20 seconds."] },
+  { id: "tapping", name: ["Target taps"], dom: ["Fine motor · tapping"], dir: -1, unit: "ms", min: 0.5, run: tapping,
+    how: ["Tap each target as soon as it appears."] },
 ];
 export const taskById = (id) => TASKS.find((t) => t.id === id);
 
@@ -234,8 +234,8 @@ export function seriesOf(S, id) {
   return (S.cog || []).filter((c) => c.t === id).map((c) => ({ v: c.v, day: c.day }));
 }
 export const MEASURES = [
-  { id: "pvt", name: ["Reaction (PVT)", "Reacție (PVT)"], dir: -1, unit: "ms", minSd: 15 },
-  { id: "memory", name: ["Memory span", "Memorie (secvență)"], dir: 1, unit: "", minSd: 0.7 },
+  { id: "pvt", name: ["Reaction (PVT)"], dir: -1, unit: "ms", minSd: 15 },
+  { id: "memory", name: ["Memory span"], dir: 1, unit: "", minSd: 0.7 },
   ...TASKS.map((t) => ({ id: t.id, name: t.dom, dir: t.dir, unit: t.unit, minSd: { nback: 6, attention: 40, spatial: 1.5, risk: 2, emotion: 2, reasoning: 1, tracking: 0.6, tapping: 40 }[t.id] })),
 ];
 export function cogDrift(S) {
@@ -246,19 +246,19 @@ export function todaysSet(day) { const k = (day * 3) % TASKS.length; return [0, 
 
 /* ───────── panels ───────── */
 export function openCognition(push) {
-  const app = A(); (push ? app.sub : app.openPanel)(L("Cognition · daily tasks", "Cogniție · sarcini zilnice"), renderHub, { wide: true });
+  const app = A(); (push ? app.sub : app.openPanel)(L("Cognition · daily tasks"), renderHub, { wide: true });
 }
 function lvTag(d) {
-  if (!d.ready) return `<span class="nf-tag info">${L(`baseline: ${d.need} more`, `bază: încă ${d.need}`)}</span>`;
+  if (!d.ready) return `<span class="nf-tag info">${L(`baseline: ${d.need} more`)}</span>`;
   const cls = ["ok", "warn", "bad"][d.level];
-  return `<span class="nf-tag ${cls}">${[L("steady", "stabil"), L("watch", "atenție"), L("drifting", "derivă")][d.level]}</span>`;
+  return `<span class="nf-tag ${cls}">${[L("steady"), L("watch"), L("drifting")][d.level]}</span>`;
 }
 export function sparkSVG(series, base, dir, w = 120, h = 30) {
   if (!series.length) return "";
   const vs = series.map((x) => x.v), lo = Math.min(...vs, base ? base.mean - 2 * base.sd : Infinity), hi = Math.max(...vs, base ? base.mean + 2 * base.sd : -Infinity);
   const sy = (v) => h - 3 - ((v - lo) / (hi - lo || 1)) * (h - 6), sx = (i) => (series.length === 1 ? w / 2 : 3 + (i / (series.length - 1)) * (w - 6));
   const band = base ? `<rect x="0" width="${w}" y="${sy(base.mean + base.sd)}" height="${Math.max(1, sy(base.mean - base.sd) - sy(base.mean + base.sd))}" class="band"/><line x1="0" x2="${w}" y1="${sy(base.mean)}" y2="${sy(base.mean)}" class="mid"/>` : "";
-  return `<svg class="nf-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${L("trend", "tendință")}">${band}<polyline points="${series.map((x, i) => `${sx(i)},${sy(x.v)}`).join(" ")}" class="ln"/>${series.map((x, i) => (x.pre ? `<circle cx="${sx(i)}" cy="${sy(x.v)}" r="1.8" class="pre"/>` : "")).join("")}</svg>`;
+  return `<svg class="nf-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${L("trend")}">${band}<polyline points="${series.map((x, i) => `${sx(i)},${sy(x.v)}`).join(" ")}" class="ln"/>${series.map((x, i) => (x.pre ? `<circle cx="${sx(i)}" cy="${sy(x.v)}" r="1.8" class="pre"/>` : "")).join("")}</svg>`;
 }
 function renderHub(b) {
   const app = A(), S = app.S, today = todaysSet(S.day).map((t) => t.id), dr = cogDrift(S), got = S.daily.got;
@@ -266,20 +266,20 @@ function renderHub(b) {
     return `<button class="earn-card nf-card ${done ? "done" : ""} ${today.includes(t.id) ? "today" : ""}" data-task="${t.id}">
       <span class="t">${esc(L(...t.name))}</span><span class="d">${esc(L(...t.dom))} · ${t.min} min</span>
       <span class="nf-mini">${sparkSVG(d.series.slice(-10), d.base, t.dir, 90, 22)}${lvTag(d)}</span>
-      <span class="r">${done ? L("done today", "făcut azi") : "+" + COG_COIN}</span></button>`; };
-  b.innerHTML = `<p class="muted">${L("Short daily tasks, one per thinking skill, modelled on NASA's Cognition battery. Each result is compared only with your own first sessions.", "Sarcini zilnice scurte, câte una pentru fiecare abilitate, după modelul bateriei Cognition a NASA. Fiecare rezultat este comparat doar cu primele tale sesiuni.")}</p>
-    <div class="nf-note">${L("Coins are for taking part, never for the score. A bad day pays the same as a good one, so there is no reason to try to look better than you feel.", "Monedele sunt pentru participare, niciodată pentru scor. O zi proastă se plătește la fel ca una bună, deci nu ai de ce să încerci să pari mai bine decât te simți.")}</div>
-    <h3>${L("Today's three", "Cele trei de azi")}</h3><div class="earn-grid">${TASKS.filter((t) => today.includes(t.id)).map(card).join("")}</div>
-    <h3>${L("All tasks", "Toate sarcinile")}</h3><div class="earn-grid">${TASKS.filter((t) => !today.includes(t.id)).map(card).join("")}</div>
-    <div class="card"><h3>${L("Your trends", "Tendințele tale")}</h3><table class="nf-table"><thead><tr><th>${L("Measure", "Măsură")}</th><th>${L("Baseline", "Bază")}</th><th>${L("Now (smoothed)", "Acum (netezit)")}</th><th>${L("Trend", "Tendință")}</th><th></th></tr></thead><tbody>
+      <span class="r">${done ? L("done today") : "+" + COG_COIN}</span></button>`; };
+  b.innerHTML = `<p class="muted">${L("Short daily tasks, one per thinking skill, modelled on NASA's Cognition battery. Each result is compared only with your own first sessions.")}</p>
+    <div class="nf-note">${L("Coins are for taking part, never for the score. A bad day pays the same as a good one, so there is no reason to try to look better than you feel.")}</div>
+    <h3>${L("Today's three")}</h3><div class="earn-grid">${TASKS.filter((t) => today.includes(t.id)).map(card).join("")}</div>
+    <h3>${L("All tasks")}</h3><div class="earn-grid">${TASKS.filter((t) => !today.includes(t.id)).map(card).join("")}</div>
+    <div class="card"><h3>${L("Your trends")}</h3><table class="nf-table"><thead><tr><th>${L("Measure")}</th><th>${L("Baseline")}</th><th>${L("Now (smoothed)")}</th><th>${L("Trend")}</th><th></th></tr></thead><tbody>
     ${dr.map((d) => `<tr><td>${esc(L(...d.name))}</td><td class="mono">${d.ready ? r1(d.base.mean) + " " + d.unit : "–"}</td><td class="mono">${d.ready && d.sessions ? r1(d.ewma) + " " + d.unit : "–"}</td><td>${sparkSVG(d.series.slice(-14), d.base, d.dir)}</td><td>${lvTag(d)}</td></tr>`).join("")}
-    </tbody></table><p class="muted small">${L("The shaded band is your usual range (baseline ± 1 SD). The trend is smoothed (EWMA), so one bad day does not raise a flag.", "Banda umbrită este intervalul tău obișnuit (bază ± 1 abatere). Tendința este netezită (EWMA), deci o singură zi proastă nu ridică un semnal.")}</p></div>`;
+    </tbody></table><p class="muted small">${L("The shaded band is your usual range (baseline ± 1 SD). The trend is smoothed (EWMA), so one bad day does not raise a flag.")}</p></div>`;
   b.querySelectorAll("[data-task]").forEach((x) => (x.onclick = () => runTask(x.dataset.task)));
 }
 export function runTask(id) {
   const t = taskById(id), app = A();
   app.sub(L(...t.name), (b) => {
-    b.innerHTML = `<div class="card"><h3>${esc(L(...t.dom))}</h3><p>${esc(L(...t.how))}</p><button class="primary" id="nf-go">${L("Start", "Începe")}</button></div><div id="nf-box" aria-live="polite"></div>`;
+    b.innerHTML = `<div class="card"><h3>${esc(L(...t.dom))}</h3><p>${esc(L(...t.how))}</p><button class="primary" id="nf-go">${L("Start")}</button></div><div id="nf-box" aria-live="polite"></div>`;
     let stop = () => {};
     app.setCleanup(() => stop());
     b.querySelector("#nf-go").onclick = (e) => {
@@ -299,14 +299,14 @@ function done(b, t, res) {
   const first = !S.daily.got["cog_" + t.id];
   if (first) { S.daily.got["cog_" + t.id] = true; app.addCoins(COG_COIN, L(...t.name)); }
   app.save();
-  const cmp = !d.ready ? L(`This builds your baseline (${d.need} more session${d.need === 1 ? "" : "s"} to go).`, `Asta îți construiește baza (mai sunt ${d.need} sesiuni).`)
-    : d.level === 0 ? L("Within your usual range.", "În intervalul tău obișnuit.") : d.level === 1 ? L("A little off your usual range lately. Worth watching, nothing more.", "Puțin în afara intervalului tău în ultimele zile. De urmărit, atât.")
-    : L("Drifting from your usual range over several sessions.", "În derivă față de intervalul tău obișnuit, pe mai multe sesiuni.");
-  b.querySelector("#nf-box").innerHTML = `<div class="card"><h3>${L("Done", "Gata")}: <span class="mono">${clean.v} ${t.unit}</span></h3><p>${cmp}</p>
+  const cmp = !d.ready ? L(`This builds your baseline (${d.need} more session${d.need === 1 ? "" : "s"} to go).`)
+    : d.level === 0 ? L("Within your usual range.") : d.level === 1 ? L("A little off your usual range lately. Worth watching, nothing more.")
+    : L("Drifting from your usual range over several sessions.");
+  b.querySelector("#nf-box").innerHTML = `<div class="card"><h3>${L("Done")}: <span class="mono">${clean.v} ${t.unit}</span></h3><p>${cmp}</p>
     ${d.ready ? `<p>${sparkSVG(d.series.slice(-14), d.base, t.dir, 260, 54)}</p>` : ""}
-    <p class="muted small">${first ? L(`+${COG_COIN} coins for taking part.`, `+${COG_COIN} monede pentru participare.`) : L("Already rewarded today; the result still counts for your trend.", "Recompensa de azi a fost deja dată; rezultatul contează pentru tendință.")}</p>
-    ${d.level >= 2 ? `<button class="primary" id="nf-cm">${L("See self-care options", "Vezi opțiuni de autoîngrijire")}</button>` : ""}
-    <button class="secondary" id="nf-again">${L("Back to tasks", "Înapoi la sarcini")}</button></div>`;
+    <p class="muted small">${first ? L(`+${COG_COIN} coins for taking part.`) : L("Already rewarded today; the result still counts for your trend.")}</p>
+    ${d.level >= 2 ? `<button class="primary" id="nf-cm">${L("See self-care options")}</button>` : ""}
+    <button class="secondary" id="nf-again">${L("Back to tasks")}</button></div>`;
   b.querySelector("#nf-again").onclick = () => app.back();
   b.querySelector("#nf-cm")?.addEventListener("click", () => window.NABU_FEATURES?.openCountermeasures?.(true, "cognition"));
 }

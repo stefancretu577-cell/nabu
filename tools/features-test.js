@@ -43,7 +43,8 @@ export async function run() {
   check("coins for taking part (+10)", A.S.coins === coins0 + 10, `${coins0} → ${A.S.coins}`);
   // play "Oxygen tanks": store every tank straight away (a score of 0 still pays)
   F.openCognition(false); await wait(200); d.querySelector('[data-task="risk"]').click(); await wait(200); d.querySelector("#nf-go").click(); await wait(100);
-  for (let i = 0; i < 10; i++) { d.querySelector('[data-k="pump"]')?.click(); d.querySelector('[data-k="store"]')?.click(); await wait(20); }
+  // store every tank without pumping (a pump can burst a tank at random, which would make the test flaky)
+  for (let i = 0; i < 10; i++) { d.querySelector('[data-k="store"]')?.click(); await wait(20); }
   await wait(200);
   check("risk task stores a result", A.S.cog?.some((c) => c.t === "risk"));
   check("same coins for a low score as for a high one", A.S.coins === coins0 + 20, `${A.S.coins}`);

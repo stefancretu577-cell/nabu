@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nabu · ARED Coach</title>
 <style>
-/* Consolă de antrenament: cerneală navy, accent portocaliu; imaginea video în stânga, controalele și jurnalul seriei în dreapta. */
+/* Training console: navy ink, orange accent; the video on the left, the controls and the set log on the right. */
 :root{
   --bg:#F3F5F8; --panel:#FFFFFF; --ink:#16213A; --muted:#5B6782; --line:#D5DBE6; --soft:#E9EDF4;
   --accent:#D9581A; --accent-ink:#FFFFFF;
@@ -212,7 +212,7 @@ body.embedded .metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 
 <script>
 "use strict";
-// CORE-START — logică pură (testabilă fără browser)
+// CORE-START — pure logic (testable without a browser)
 function angle3(a,b,c){
   const v1x=a.x-b.x,v1y=a.y-b.y,v1z=a.z-b.z,v2x=c.x-b.x,v2y=c.y-b.y,v2z=c.z-b.z;
   const n=Math.hypot(v1x,v1y,v1z)*Math.hypot(v2x,v2y,v2z);
@@ -223,13 +223,13 @@ function angle3(a,b,c){
 function dist3(a,b){return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)}
 const avg=(a,b)=>(a+b)/2;
 
-// Definiția fiecărui unghi: [punct, vârf, punct] pentru stânga și dreapta (indici MediaPipe).
+// Each angle's definition: [point, vertex, point] for left and right (MediaPipe indices).
 const ANGLE_DEF={knee:[[23,25,27],[24,26,28]],hip:[[11,23,25],[12,24,26]],elbow:[[11,13,15],[12,14,16]],sh:[[13,11,23],[14,12,24]],ank:[[25,27,31],[26,28,32]],barTilt:[[11,12,15,16],[]]};
 const ALL_ANGLES=Object.keys(ANGLE_DEF);
-// Punctele corpului de care are nevoie un exercițiu = doar cele din unghiurile lui.
+// The body points an exercise needs = only those in its angles.
 function keysFor(angles){const s=new Set();for(const n of angles)for(const side of ANGLE_DEF[n])for(const i of side)s.add(i);return [...s].sort((a,b)=>a-b)}
 // Unghiurile din coordonatele 3D „world” (metri, centrate pe bazin): nu depind de orientarea camerei.
-// Se calculează DOAR unghiurile cerute; restul corpului este ignorat.
+// ONLY the requested angles are computed; the rest of the body is ignored.
 function jointAngles(w,need=ALL_ANGLES){
   const o={};
   for(const n of need){
@@ -240,21 +240,21 @@ function jointAngles(w,need=ALL_ANGLES){
 }
 function barTilt(w){
   return {
-    // înclinarea barei = unghiul dintre linia încheieturilor și linia umerilor (nu depinde de orientarea camerei)
+    // bar tilt = the angle between the wrist line and the shoulder line (independent of the camera orientation)
     v:(()=>{const u={x:w[16].x-w[15].x,y:w[16].y-w[15].y,z:w[16].z-w[15].z},v={x:w[12].x-w[11].x,y:w[12].y-w[11].y,z:w[12].z-w[11].z};const g=angle3(u,{x:0,y:0,z:0},v);return Math.min(g,180-g)})()
   }.v;
 }
 const JOINTS=["knee","hip","elbow","sh","ank"];
-// Alege partea corpului: „B” = ambele, „L” / „R” = doar partea vizibilă (filmat din lateral, partea opusă e ascunsă).
+// Picks the body side: "B" = both, "L" / "R" = only the visible side (filmed from the side, the far side is hidden).
 function pickSide(a,side){const o={};for(const j of JOINTS){if(a[j+"L"]===undefined)continue;o[j]=side==="B"?avg(a[j+"L"],a[j+"R"]):a[j+side]}if(a.barTilt!==undefined)o.barTilt=a.barTilt;return o}
 function sideVisibility(norm,keys){
   if(!norm)return {L:1,R:1};
   const v=ids=>ids.length?ids.reduce((s,i)=>s+(norm[i].visibility??1),0)/ids.length:1;
-  return {L:v(keys.filter(i=>i%2===1)),R:v(keys.filter(i=>i%2===0))}; // în MediaPipe, stânga = indici impari
+  return {L:v(keys.filter(i=>i%2===1)),R:v(keys.filter(i=>i%2===0))}; // in MediaPipe, left = odd indices
 }
 function chooseSide(vis){ if(vis.L>=0.65&&vis.R>=0.65)return "B"; return vis.L>=vis.R?"L":"R"; }
 
-class Smoother{ // medie exponențială pe fiecare unghi
+class Smoother{ // exponential average on each angle
   constructor(alpha=0.5){this.a=alpha;this.s=null}
   push(o){ if(!this.s){this.s={...o};return {...this.s}}
     for(const k in o){ if(Number.isFinite(o[k])) this.s[k]=Number.isFinite(this.s[k])?this.a*o[k]+(1-this.a)*this.s[k]:o[k]; }
@@ -265,8 +265,8 @@ function ok(t){return {ok:true,t}} function warn(t){return {ok:false,t}}
 function fmt(x){return Number.isFinite(x)?Math.round(x):"—"}
 const tempo=r=>r.ecc>=0.8?ok("Controlled descent ("+r.ecc.toFixed(1)+" s)"):warn("Lower more slowly: "+r.ecc.toFixed(1)+" s, target ≥ 1 s");
 
-// joint = articulația urmărită; mode „flex” = unghiul scade în timpul efortului, „raise” = crește;
-// minRange = amplitudinea minimă (grade) ca mișcarea să conteze drept repetare.
+// joint = the tracked joint; mode "flex" = the angle decreases during the effort, "raise" = it increases;
+// minRange = the minimum range (degrees) for the movement to count as a rep.
 const EXERCISES={
   squat:{name:"Squat",joint:"knee",mode:"flex",minRange:30,angles:["knee"],unit:"knee",
     checks:r=>[
@@ -298,9 +298,9 @@ const EXERCISES={
 for(const k in EXERCISES)EXERCISES[k].keys=keysFor(EXERCISES[k].angles);
 const PART_NAMES={11:"left shoulder",12:"right shoulder",13:"left elbow",14:"right elbow",15:"left wrist",16:"right wrist",23:"left hip",24:"right hip",25:"left knee",26:"right knee",27:"left ankle",28:"right ankle",31:"left toes",32:"right toes"};
 
-// Numărător cu praguri ADAPTIVE: se uită la ultimele 6 s, află poziția de sus și de jos a persoanei
-// și numără o repetare când semnalul coboară în ultimii 35% ai amplitudinii și urcă înapoi în primii 25%.
-// Funcționează oricare ar fi unghiurile exacte ale persoanei; formele se judecă separat, cu pragurile fixe.
+// Counter with ADAPTIVE thresholds: looks at the last 6 s, finds the person's top and bottom positions
+// and counts a rep when the signal goes down into the last 35% of the range and back up into the first 25%.
+// Works whatever the person's exact angles are; form is judged separately, with the fixed thresholds.
 class RepCounter{
   constructor(ex){this.ex=ex;this.state="top";this.buf=[];this.count=0;this.cur=null;this.info={range:0,ready:false}}
   update(t,a,side="B"){
@@ -324,7 +324,7 @@ class RepCounter{
         atMin:c.atMin,atMinS:c.atMinS,atEnd:{...a},atEndS:S,min:ex.mode==="raise"?NaN:c.min,rom:c.topX-c.min,
         shRange:c.shMax-c.shMin,kneeMin:c.kneeMin};
       this.cur={tStart:t,topX:x};this.track(S);
-      if(dur<(ex.minDur||0.4)||dur>15||rep.rom<0.8*ex.minRange)return null; // prea scurtă, prea lungă sau prea mică: zgomot, nu repetare
+      if(dur<(ex.minDur||0.4)||dur>15||rep.rom<0.8*ex.minRange)return null; // too short, too long or too small: noise, not a rep
       this.count++; rep.checks=ex.checks(rep).filter(Boolean); rep.good=rep.checks.every(c=>c.ok); return rep;
     }
     return null;
@@ -332,7 +332,7 @@ class RepCounter{
   track(S){const c=this.cur;if(!c)return;if(Number.isFinite(S.sh)){c.shMin=Math.min(c.shMin??S.sh,S.sh);c.shMax=Math.max(c.shMax??S.sh,S.sh)}if(Number.isFinite(S.knee))c.kneeMin=Math.min(c.kneeMin??S.knee,S.knee)}
 }
 
-// Recunoaștere automată după ce articulații se mișcă în ultimele ~3 s (cadre deja reduse la o parte a corpului).
+// Automatic recognition from which joints move in the last ~3 s (frames already reduced to one body side).
 function detectExercise(frames){
   if(frames.length<20)return null;
   const rng=k=>{const v=frames.map(f=>f[k]).filter(Number.isFinite);return v.length?Math.max(...v)-Math.min(...v):0};
@@ -345,7 +345,7 @@ function detectExercise(frames){
   return null;
 }
 
-// Generator sintetic de schelet 3D (pentru demo și teste). y în sus, x înainte, z lateral.
+// Synthetic 3D skeleton generator (for the demo and tests). y up, x forward, z sideways.
 function seg(p,deg,L){const r=deg*Math.PI/180;return {x:p.x+L*Math.sin(r),y:p.y+L*Math.cos(r),z:p.z}}
 function blank(){return Array.from({length:33},()=>({x:0,y:1,z:0,visibility:1}))}
 function standing(w,side,z,a,K,H,arms){
@@ -357,7 +357,7 @@ function standing(w,side,z,a,K,H,arms){
   else{w[iE]=seg(sh,c+200,0.3);w[iW]=seg(w[iE],c+345,0.27)}
   return c;
 }
-function synthPose(ex,p,q){ // p: 0 sus → 1 jos; q: 1 = formă bună, 0 = formă slabă
+function synthPose(ex,p,q){ // p: 0 top → 1 bottom; q: 1 = good form, 0 = poor form
   const w=blank(); const L=(g,b)=>g*q+b*(1-q);
   if(ex==="squat"){for(const side of [1,0]){const kMin=L(85,100)+(side?0:L(0,16));standing(w,side,side?0.1:-0.1,5+25*p,175-p*(175-kMin),175-p*(175-75),"bar")}}
   else if(ex==="deadlift"){for(const side of [1,0]){standing(w,side,side?0.1:-0.1,5+L(8,30)*p,175-p*(175-L(145,100)),175-p*(175-L(85,95)),"hang")}}
@@ -377,35 +377,35 @@ function synthPose(ex,p,q){ // p: 0 sus → 1 jos; q: 1 = formă bună, 0 = form
   w[0]=ex==="bench"?{x:mS.x+0.2,y:mS.y+0.05,z:0,visibility:1}:{x:mS.x+0.05,y:mS.y+0.2,z:0,visibility:1};
   return w.map(o=>({visibility:1,...o}));
 }
-// ---- Transpunere între gravitații (port din Python) ----
-// Unghiurile nu depind de gravitație; forțele, lucrul mecanic și timpii se scalează cu k = g_sursă / g_țintă.
+// ---- Converting between gravities (ported from Python) ----
+// Angles do not depend on gravity; forces, mechanical work and times scale with k = g_source / g_target.
 const GRAV={pamant:9.81,marte:3.71,luna:1.62};
-const LIFTED=0.88; // ~88% din masa corpului se ridică la genuflexiune
+const LIFTED=0.88; // ~88% of body mass is lifted in a squat
 function rnd(x,n){const f=10**n;return Math.round(x*f)/f}
-// SIGUR: lucrul mecanic pe repetare.
+// EXACT: the mechanical work per rep.
 function squatWork(massKg,loadKg,dropM,g){return (LIFTED*massKg+loadKg)*g*dropM}
-// Transpune parametrii măsurați la gFrom în echivalentul lor la gTo. Simetrică: convert(convert(p,a,b),b,a) = p.
-// keepLoadEqual=true  → greutatea suplimentară necesară ca mușchii/oasele să simtă ACEEAȘI forță; repetările rămân 1:1.
-// keepLoadEqual=false → păstrează sarcina externă și crește numărul de repetări ca lucrul mecanic total să fie egal.
+// Converts the parameters measured at gFrom to their equivalent at gTo. Symmetric: convert(convert(p,a,b),b,a) = p.
+// keepLoadEqual=true  → the extra weight needed for muscles/bones to feel the SAME force; reps stay 1:1.
+// keepLoadEqual=false → keeps the external load and raises the number of reps so the total mechanical work is equal.
 function convertParams(p,gFrom,gTo,keepLoadEqual=true){
   if(!(gTo>0)||!(gFrom>0))throw new Error("At 0 g there is no weight: use a resistive device and measure force directly (N), not mass.");
   const k=gFrom/gTo,lifted=LIFTED*p.bodyMassKg,forceFrom=(lifted+p.externalLoadKg)*gFrom;
   let loadTo,repsTo,workTo,capped=false;
   if(keepLoadEqual){
-    loadTo=forceFrom/gTo-lifted;repsTo=p.reps;workTo=p.workPerRepJ; // SIGUR: aceeași forță, aceeași cursă
+    loadTo=forceFrom/gTo-lifted;repsTo=p.reps;workTo=p.workPerRepJ; // EXACT: same force, same stroke
     if(loadTo<0){capped=true;loadTo=0;repsTo=p.reps/k;workTo=p.workPerRepJ/k*(lifted/(lifted+p.externalLoadKg))} // spre g mai mare: corpul singur e deja prea greu
   }else{
     loadTo=p.externalLoadKg;workTo=p.workPerRepJ/k; // SIGUR: W = m·g·h
-    repsTo=p.reps*k;                                 // ESTIMARE: același lucru mecanic total
+    repsTo=p.reps*k;                                 // ESTIMATE: same total mechanical work
   }
   return {...p,externalLoadKg:rnd(loadTo,2),reps:rnd(repsTo,1),workPerRepJ:rnd(workTo,1),
-    repDurationS:rnd(p.repDurationS*Math.sqrt(k),2), // APROX (Froude): timpii mișcărilor dominate de gravitație ~ 1/√g
-    jumpHeightM:rnd(p.jumpHeightM*k,3),              // APROX: aceeași viteză de desprindere → h = v²/(2g)
+    repDurationS:rnd(p.repDurationS*Math.sqrt(k),2), // APPROX (Froude): times of gravity-dominated movements ~ 1/√g
+    jumpHeightM:rnd(p.jumpHeightM*k,3),              // APPROX: same take-off speed → h = v²/(2g)
     walkSpeedMs:rnd(p.walkSpeedMs/Math.sqrt(k),2),   // APROX (Froude): v ~ √(g·lungimea piciorului)
     k,capped,forceN:rnd((lifted+loadTo)*gTo,0)};     // kneeMinDeg, kneeMaxDeg, bodyMassKg: neschimbate
 }
-// Numărător pe adâncime normalizată 0..1 (0 = în picioare, 1 = jos de tot), din calibrarea utilizatorului:
-// aceleași praguri merg pe Pământ, pe Marte și în 0 g (unde postura de repaus e ~130°, nu 180°).
+// Counter on normalised depth 0..1 (0 = standing, 1 = all the way down), from the user's calibration:
+// the same thresholds work on Earth, on Mars and in 0 g (where the resting posture is ~130°, not 180°).
 class SquatCounter{
   constructor(kneeMinDeg,kneeMaxDeg,down=0.7,up=0.2){this.lo=kneeMinDeg;this.hi=kneeMaxDeg;this.down=down;this.up=up;this.isDown=false;this.count=0}
   depth(kneeDeg){return (this.hi-kneeDeg)/(this.hi-this.lo)}
@@ -419,7 +419,7 @@ class SquatCounter{
 
 <script>
 "use strict";
-/* ---------- aplicația ---------- */
+/* ---------- the app ---------- */
 const $=id=>document.getElementById(id);
 const canvas=$("canvas"),ctx=canvas.getContext("2d"),video=$("video"),spark=$("spark"),sctx=spark.getContext("2d");
 let source=null,landmarker=null,rafId=null,lastVideoTime=-1,delegateUsed="—",detectErr=null;
@@ -439,7 +439,7 @@ function renderParts(){const G={11:"shoulders",12:"shoulders",13:"elbows",14:"el
 
 if(location.protocol==="file:"){$("protoWarn").hidden=false}
 
-/* ---------- MediaPipe (încărcat doar pentru cameră/fișier) ---------- */
+/* ---------- MediaPipe (loaded only for the camera / a file) ---------- */
 const MP_VER="0.10.14";
 const MODEL="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
 async function loadLandmarker(){
@@ -480,7 +480,7 @@ $("rateSel").onchange=()=>{video.playbackRate=+$("rateSel").value};
 $("srcDemo").onclick=()=>{stopAll();pressSrc("srcDemo");source="demo";demo={t0:performance.now()/1000,period:3.2};
   setStatus("Demo: a synthetic skeleton doing the chosen exercise. Reps are counted automatically.");loop()};
 
-/* ---------- bucla principală ---------- */
+/* ---------- the main loop ---------- */
 function loop(){
   rafId=requestAnimationFrame(loop);
   if(source==="demo"){
@@ -507,8 +507,8 @@ function process(w,norm,t){
   if(Math.max(vis.L,vis.R)<0.3){const miss=norm?ex().keys.filter(i=>(norm[i].visibility??1)<0.5).map(i=>PART_NAMES[i]).filter(Boolean):[];
     setStatus("The body parts this exercise needs aren’t visible"+(miss.length?": "+miss.slice(0,4).join(", "):"")+". Move the camera so it can see them.");renderDiag();return}
   const side=chooseSide(vis);lastSide=side;
-  const a=smoother.push(jointAngles(w,ex().angles)); // doar unghiurile exercițiului
-  if($("autoDet").checked){winFrames.push(pickSide(jointAngles(w),side));if(winFrames.length>90)winFrames.shift()} // tot corpul, doar pentru recunoaștere; nu se salvează
+  const a=smoother.push(jointAngles(w,ex().angles)); // only the exercise's angles
+  if($("autoDet").checked){winFrames.push(pickSide(jointAngles(w),side));if(winFrames.length>90)winFrames.shift()} // the whole body, only for recognition; not saved
   if(!counter)newCounter();
   const rep=counter.update(t,a,side);
   const inf=counter.info,sg=ex().mode==="raise"?-1:1;hist.push({t,x:sg*inf.x,enter:sg*inf.enter,exit:sg*inf.exit,ready:inf.ready});while(hist.length&&t-hist[0].t>8)hist.shift();
@@ -526,7 +526,7 @@ function suggest(){
   else box.hidden=true;
 }
 
-/* ---------- diagnoză ---------- */
+/* ---------- diagnostics ---------- */
 function renderDiag(){
   const fps=fpsT.length>1?Math.round((fpsT.length-1)*1000/(fpsT.at(-1)-fpsT[0])):0;
   const inf=counter?counter.info:{};
@@ -591,12 +591,12 @@ function renderSession(){
 }
 function writeJson(){$("json").value=JSON.stringify({astronaut:"A",sesiune:session,transpunere:lastConv},null,1)}
 
-/* ---------- transpunere între gravitații ---------- */
+/* ---------- converting between gravities ---------- */
 const G_NAME={pamant:"Earth",marte:"Mars",luna:"Moon"};
 function gVal(which){const sel=$(which).value;return sel==="custom"?+$(which+"Custom").value:GRAV[sel]}
 function gLabel(which){const sel=$(which).value;return sel==="custom"?gVal(which)+" m/s²":G_NAME[sel]}
 function num(id,d){const v=+$(id).value;return Number.isFinite(v)?v:d}
-// Parametrii sursă: din seria curentă unde există măsurători, altfel din câmpuri / valori tipice.
+// Source parameters: from the current set where there are measurements, otherwise from the fields / typical values.
 function convSource(){
   const isSquat=exKey()==="squat",mins=setReps.map(r=>r.min).filter(Number.isFinite);
   const measured=isSquat&&mins.length>0;

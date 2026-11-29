@@ -23,7 +23,7 @@ On a Mars mission the crew is up to 20 minutes from Earth each way, so a reply t
 | Area | Highlights |
 |---|---|
 | Base & rooms | Hub, living quarters, bedroom, mess hall, Health console, and modules to unlock and furnish. |
-| Journals + **Guardian** | An on-device safety screen (English and Romanian). Only a category and a level ever leave the device. |
+| Journals + **Guardian** | An on-device safety screen that understands English and Romanian journal text. Only a category and a level ever leave the device. |
 | **Cognition** (Lab) | PVT, memory, 2-back, flanker attention, spatial rotation, BART-style risk, emotion recognition, pattern reasoning, fine-motor tracking and tapping. Drift is an EWMA z-score against the astronaut's own first sessions. |
 | **Sleep, light & workload** | Sleep log, sleep debt and regularity, NASA-TLX, advice that combines them, and a circadian light plan after the ISS LED modes that can tint the base. |
 | **Crew** | Anonymous cohesion check-in, crew-level trends (only days with ≥3 answers), and an early warning for falling cohesion, rising tension or subgroups. |
@@ -85,7 +85,7 @@ How each task will be compared with the NASA Cognition battery, and a pilot desi
 - All health, sensor and crew data is simulated, and the other crew members are scripted.
 - The tasks are inspired by the Cognition battery but are not validated equivalents. Thresholds are demo values.
 - Guardian is phrase-based. It will miss risk worded in ways it doesn't know, and its test set was written by the same team.
-- The new modules are in English and Romanian. Most of the original game is in English only.
+- The app is in English. Guardian also recognises risk written in Romanian, so an astronaut who journals in Romanian is still protected.
 - No login or role management yet: the share link is the credential.
 
 ## Roadmap

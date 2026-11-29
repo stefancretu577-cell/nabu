@@ -41,10 +41,10 @@ export function crewFlag(S) {
   let ew = base; for (const d of days.slice(7)) ew = 0.3 * d.coh + 0.7 * ew;
   const last5 = days.slice(-5), tension = mean(last5.map((d) => d.tension)), split = last5.filter((d) => d.cohSd >= 1.6).length;
   const reasons = [];
-  if (base - ew >= 0.8) reasons.push(L(`Cohesion down ${r1(base - ew)} points from the crew's first week`, `Coeziunea a scăzut cu ${r1(base - ew)} puncte față de prima săptămână`));
-  if (tension >= 40) reasons.push(L(`Tension reported in ${Math.round(tension)}% of answers (last 5 days)`, `Tensiune raportată în ${Math.round(tension)}% din răspunsuri (ultimele 5 zile)`));
-  if (split >= 3) reasons.push(L("The crew sees the team very differently (wide spread on 3 of 5 days): possible subgroups", "Echipajul vede echipa foarte diferit (dispersie mare în 3 din 5 zile): posibile subgrupuri"));
-  if (last5.some((d) => d.serious)) reasons.push(L("A serious tension was reported", "A fost raportată o tensiune serioasă"));
+  if (base - ew >= 0.8) reasons.push(L(`Cohesion down ${r1(base - ew)} points from the crew's first week`));
+  if (tension >= 40) reasons.push(L(`Tension reported in ${Math.round(tension)}% of answers (last 5 days)`));
+  if (split >= 3) reasons.push(L("The crew sees the team very differently (wide spread on 3 of 5 days): possible subgroups"));
+  if (last5.some((d) => d.serious)) reasons.push(L("A serious tension was reported"));
   return { level: reasons.length >= 2 || last5.some((d) => d.serious) ? 2 : reasons.length ? 1 : 0, reasons, base: r1(base), now: r1(ew), days };
 }
 // only what the console needs, already aggregated (this goes into the synced state)
@@ -53,38 +53,38 @@ export function crewSummary(S) {
   return { level: f.level, base: f.base ?? null, now: f.now ?? null, days: f.days.slice(-30).map((d) => (d.hidden ? { day: d.day, hidden: true } : { day: d.day, n: d.n, coh: d.coh, cohSd: d.cohSd, sup: d.sup, tension: d.tension })) };
 }
 
-export function openCrew(push) { const app = A(); (push ? app.sub : app.openPanel)(L("Crew check-in", "Starea echipajului"), render, { wide: true }); }
+export function openCrew(push) { const app = A(); (push ? app.sub : app.openPanel)(L("Crew check-in"), render, { wide: true }); }
 export function cohChart(days, w = 560, h = 120) {
   const vis = days.filter((d) => !d.hidden); if (vis.length < 2) return "";
   const x = (i) => 10 + (i / (days.length - 1)) * (w - 20), y = (v) => h - 14 - ((v - 1) / 6) * (h - 28);
   const pts = days.map((d, i) => (d.hidden ? null : `${x(i)},${y(d.coh)}`)).filter(Boolean).join(" ");
-  return `<svg class="nf-crew" viewBox="0 0 ${w} ${h}" role="img" aria-label="${L("Crew cohesion, last days", "Coeziunea echipajului, ultimele zile")}">
+  return `<svg class="nf-crew" viewBox="0 0 ${w} ${h}" role="img" aria-label="${L("Crew cohesion, last days")}">
     ${[1, 4, 7].map((v) => `<line x1="10" x2="${w - 10}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="0" y="${y(v) + 3}">${v}</text>`).join("")}
     ${days.map((d, i) => (d.hidden ? "" : `<rect x="${x(i) - 2}" width="4" y="${h - 12 - (d.tension / 100) * 30}" height="${(d.tension / 100) * 30}" class="ten"/>`)).join("")}
     ${days.map((d, i) => (d.hidden ? "" : `<line x1="${x(i)}" x2="${x(i)}" y1="${y(Math.min(7, d.coh + d.cohSd))}" y2="${y(Math.max(1, d.coh - d.cohSd))}" class="sd"/>`)).join("")}
     <polyline points="${pts}" class="ln"/></svg>
-    <div class="nf-legend"><span><i class="ln"></i>${L("cohesion (crew mean, 1–7)", "coeziune (media echipajului, 1–7)")}</span><span><i class="sd"></i>${L("spread", "dispersie")}</span><span><i class="ten"></i>${L("% reporting tension", "% care raportează tensiune")}</span></div>`;
+    <div class="nf-legend"><span><i class="ln"></i>${L("cohesion (crew mean, 1–7)")}</span><span><i class="sd"></i>${L("spread")}</span><span><i class="ten"></i>${L("% reporting tension")}</span></div>`;
 }
 function render(b) {
   const app = A(), S = app.S, f = crewFlag(S), today = (S.crewCheck || []).find((x) => x.day === S.day);
   const scale = (id, lo, hi, v) => `<input type="range" id="${id}" min="1" max="7" step="1" value="${v}" aria-label="${lo} – ${hi}"><span class="nf-ends"><em>${lo}</em><em>${hi}</em></span>`;
-  b.innerHTML = `<div class="nf-note">${L("Anonymous: your answer is mixed with the crew's. Trends appear only for days with at least 3 answers, and no one, including the psychologist, sees who answered what.", "Anonim: răspunsul tău se amestecă cu al echipajului. Tendințele apar doar pentru zilele cu cel puțin 3 răspunsuri și nimeni, nici psihologul, nu vede cine ce a răspuns.")}</div>
-    <div class="card"><h3>${L("Today", "Azi")}</h3><div class="nf-form">
-      <label>${L("How well did the crew work together today?", "Cât de bine a lucrat echipajul împreună azi?")}${scale("cr-coh", L("badly", "prost"), L("very well", "foarte bine"), today?.coh ?? 5)}</label>
-      <label>${L("I felt supported by the others", "M-am simțit sprijinit de ceilalți")}${scale("cr-sup", L("not at all", "deloc"), L("completely", "complet"), today?.sup ?? 5)}</label>
-      <label>${L("Any tension or conflict?", "Vreo tensiune sau conflict?")} <select id="cr-ten"><option value="0">${L("None", "Niciuna")}</option><option value="1" ${today?.ten === 1 ? "selected" : ""}>${L("Some", "Puțină")}</option><option value="2" ${today?.ten === 2 ? "selected" : ""}>${L("Serious", "Serioasă")}</option></select></label>
-      <label>${L("Hours spent with the crew", "Ore petrecute cu echipajul")} <input type="number" id="cr-hrs" min="0" max="16" step="0.5" value="${today?.hrs ?? 4}"></label></div>
-      <button class="primary" id="cr-save">${today ? L("Update", "Actualizează") : L("Send anonymously", "Trimite anonim")}</button></div>
-    <div class="card"><h3>${L("Crew trend (anonymous)", "Tendința echipajului (anonim)")}</h3>${cohChart(f.days.slice(-30))}
-      ${f.level ? `<div class="nf-flag lv${f.level}"><b>${f.level >= 2 ? L("Early warning: team strain", "Avertizare timpurie: tensiune în echipă") : L("Worth watching", "De urmărit")}</b><ul>${f.reasons.map((r) => `<li>${r}</li>`).join("")}</ul>
-        <p class="small">${L("Ideas that help crews in analogs: a shared meal without work talk, a crew debrief led by someone other than the commander, swapping a task pairing for a week.", "Idei care ajută echipajele în analogi: o masă împreună fără discuții de lucru, o discuție condusă de altcineva decât comandantul, schimbarea perechilor de lucru pentru o săptămână.")}</p></div>`
-        : `<p class="muted small">${L("No early-warning signs in the crew trend.", "Niciun semn de avertizare în tendința echipajului.")}</p>`}</div>`;
+  b.innerHTML = `<div class="nf-note">${L("Anonymous: your answer is mixed with the crew's. Trends appear only for days with at least 3 answers, and no one, including the psychologist, sees who answered what.")}</div>
+    <div class="card"><h3>${L("Today")}</h3><div class="nf-form">
+      <label>${L("How well did the crew work together today?")}${scale("cr-coh", L("badly"), L("very well"), today?.coh ?? 5)}</label>
+      <label>${L("I felt supported by the others")}${scale("cr-sup", L("not at all"), L("completely"), today?.sup ?? 5)}</label>
+      <label>${L("Any tension or conflict?")} <select id="cr-ten"><option value="0">${L("None")}</option><option value="1" ${today?.ten === 1 ? "selected" : ""}>${L("Some")}</option><option value="2" ${today?.ten === 2 ? "selected" : ""}>${L("Serious")}</option></select></label>
+      <label>${L("Hours spent with the crew")} <input type="number" id="cr-hrs" min="0" max="16" step="0.5" value="${today?.hrs ?? 4}"></label></div>
+      <button class="primary" id="cr-save">${today ? L("Update") : L("Send anonymously")}</button></div>
+    <div class="card"><h3>${L("Crew trend (anonymous)")}</h3>${cohChart(f.days.slice(-30))}
+      ${f.level ? `<div class="nf-flag lv${f.level}"><b>${f.level >= 2 ? L("Early warning: team strain") : L("Worth watching")}</b><ul>${f.reasons.map((r) => `<li>${r}</li>`).join("")}</ul>
+        <p class="small">${L("Ideas that help crews in analogs: a shared meal without work talk, a crew debrief led by someone other than the commander, swapping a task pairing for a week.")}</p></div>`
+        : `<p class="muted small">${L("No early-warning signs in the crew trend.")}</p>`}</div>`;
   b.querySelector("#cr-save").onclick = () => {
     const e = { day: S.day, coh: +b.querySelector("#cr-coh").value, sup: +b.querySelector("#cr-sup").value, ten: +b.querySelector("#cr-ten").value, hrs: Math.max(0, Math.min(16, +b.querySelector("#cr-hrs").value || 0)) };
     S.crewCheck = (S.crewCheck || []).filter((x) => x.day !== S.day); S.crewCheck.push(e); S.crewCheck = S.crewCheck.slice(-200);
     S.crew = crewSummary(S);
-    app.logAct("crew", L("Crew check-in sent (anonymous)", "Starea echipajului trimisă (anonim)"), "ok");
-    if (!S.daily.got.crew) { S.daily.got.crew = true; app.addCoins(5, L("Crew check-in", "Starea echipajului")); }
+    app.logAct("crew", L("Crew check-in sent (anonymous)"), "ok");
+    if (!S.daily.got.crew) { S.daily.got.crew = true; app.addCoins(5, L("Crew check-in")); }
     app.save(); render(b);
   };
 }

@@ -37,14 +37,14 @@ export function quantumSensor(getState) {
 const heat = (v) => `hsl(${Math.round(220 - 200 * v)} 85% ${Math.round(42 + 14 * v)}%)`;
 export function brainMapSVG(sample, band = "theta") {
   if (!sample) return "";
-  return `<figure class="nf-brain"><div class="nf-concept">${L("Concept · simulated data", "Concept · date simulate")}</div>
-    <svg viewBox="0 0 100 106" role="img" aria-label="${L("Simulated brain activity map", "Hartă simulată a activității cerebrale")}">
+  return `<figure class="nf-brain"><div class="nf-concept">${L("Concept · simulated data")}</div>
+    <svg viewBox="0 0 100 106" role="img" aria-label="${L("Simulated brain activity map")}">
       <defs>${sample.sites.map((s, i) => `<radialGradient id="q${i}"><stop offset="0" stop-color="${heat(s[band])}" stop-opacity=".95"/><stop offset="1" stop-color="${heat(s[band])}" stop-opacity="0"/></radialGradient>`).join("")}</defs>
       <ellipse cx="50" cy="54" rx="44" ry="48" class="head"/><path d="M44 7 L50 0 L56 7" class="nose"/>
       ${OPM_SITES.map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="13" fill="url(#q${i})"/>`).join("")}
       ${OPM_SITES.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="1.4" class="site"/>`).join("")}
-    </svg><figcaption>${band === "theta" ? L("Theta power (4–7 Hz), top view, front up", "Putere theta (4–7 Hz), vedere de sus, fața în sus") : L("Alpha power (8–12 Hz)", "Putere alpha (8–12 Hz)")}
-      · ${L("attention", "atenție")} <b>${sample.attention}</b> · ${L("fatigue", "oboseală")} <b>${sample.fatigue}</b></figcaption></figure>`;
+    </svg><figcaption>${band === "theta" ? L("Theta power (4–7 Hz), top view, front up") : L("Alpha power (8–12 Hz)")}
+      · ${L("attention")} <b>${sample.attention}</b> · ${L("fatigue")} <b>${sample.fatigue}</b></figcaption></figure>`;
 }
 export function traceSVG(arr, cls = "", w = 240, h = 46) {
   if (!arr) return ""; const pts = arr.map((v, i) => `${(i / (arr.length - 1)) * w},${h / 2 - v * (h / 2 - 3)}`).join(" ");
