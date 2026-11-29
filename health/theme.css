@@ -1,0 +1,65 @@
+/* Nabu Health · Lyra night theme (applied by tools/theme-health.py, loaded after the app's own styles).
+   The laptop on the Lyra Base desk: a deep plum-indigo instrument screen, warm lavender text, teal as the only
+   interactive colour, and the game's own typefaces. */
+:root {
+  --lyra-night: #141220; --lyra-card: #1d1a2a; --lyra-raised: #262137; --lyra-edge: #3a3350;
+  --lyra-ink: #ece6f6; --lyra-soft: #d3cbe3; --lyra-muted: #a197b8; --lyra-teal: #3fc7b5;
+  color-scheme: dark;
+}
+html, body { background: var(--lyra-night) !important; color: var(--lyra-ink) !important; }
+body { font-family: "IBM Plex Sans", system-ui, sans-serif !important; -webkit-font-smoothing: antialiased; }
+body::before { background: var(--lyra-night) !important; }
+
+/* type: Chakra Petch for titles, Plex for reading, Plex Mono for readings */
+h1, h2, h3, h4 { font-family: "Chakra Petch", system-ui, sans-serif !important; letter-spacing: .01em; }
+h1 { font-weight: 600; } h2 { font-weight: 600; }
+.font-mono, .num { font-family: "IBM Plex Mono", ui-monospace, monospace !important; font-variant-numeric: tabular-nums; }
+/* labels in sentence case, not shouted */
+.uppercase { text-transform: none !important; letter-spacing: .005em !important; }
+
+/* surfaces: cards sit on the night with an engraved top edge instead of a grey drop shadow */
+.bg-space-card, .bg-white { box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 1px 0 rgba(0,0,0,.35) !important; }
+.shadow-sm, .shadow, .shadow-md { --tw-shadow: 0 0 #0000 !important; }
+header.sticky, header { background: rgba(20,18,32,.92) !important; backdrop-filter: blur(10px); border-color: var(--lyra-edge) !important; }
+aside { background: #181524 !important; border-color: var(--lyra-edge) !important; }
+
+/* the selected chapter and any filled teal button: dark text on teal, readable */
+.bg-accent, .bg-accent-soft, .bg-ok, .bg-watch, .bg-alert { color: #0c1714 !important; }
+.bg-accent *, .bg-ok *, .bg-watch *, .bg-alert * { color: inherit; }
+.bg-accent svg, .bg-ok svg { stroke: currentColor; }
+.bg-gradient-to-r.from-accent, .bg-gradient-to-br.from-accent { color: #0c1714 !important; }
+
+/* status text on tinted backgrounds stays bright enough on dark */
+.text-alert { color: #f48c9a !important; } .text-watch { color: #f2c14e !important; } .text-ok { color: #7fdc9c !important; }
+
+/* form fields */
+input, select, textarea { background: var(--lyra-raised) !important; color: var(--lyra-ink) !important; border-color: var(--lyra-edge) !important; }
+input::placeholder, textarea::placeholder { color: var(--lyra-muted) !important; }
+option { background: var(--lyra-card); color: var(--lyra-ink); }
+
+/* charts (Recharts defaults are made for white pages) */
+.recharts-cartesian-axis-tick-value, .recharts-text, .recharts-label { fill: var(--lyra-muted) !important; }
+.recharts-cartesian-grid line, .recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line { stroke: var(--lyra-edge) !important; }
+.recharts-default-tooltip { background: var(--lyra-card) !important; border: 1px solid var(--lyra-edge) !important; border-radius: 8px; color: var(--lyra-ink) !important; }
+.recharts-legend-item-text { color: var(--lyra-soft) !important; }
+.recharts-polar-grid-angle line, .recharts-polar-grid-concentric polygon, .recharts-polar-grid-concentric circle { stroke: var(--lyra-edge) !important; }
+
+/* links and focus */
+a { color: var(--lyra-teal); }
+:focus-visible { outline: 2px solid var(--lyra-teal) !important; outline-offset: 2px; }
+
+/* scrollbars */
+* { scrollbar-color: #3a3350 transparent; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: #3a3350; border-radius: 10px; border: 2px solid var(--lyra-night); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* component labels ("Water intake vs urine output", "Chapter 3 of 7"): sentence case, quiet */
+.label { text-transform: none !important; letter-spacing: .01em !important; font-size: .8rem !important; color: var(--lyra-muted) !important; }
+
+/* the one bold element: each chapter title, set large in Chakra Petch */
+h1.text-2xl { font-size: 2.1rem !important; line-height: 1.1 !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+[data-chapterno] { color: var(--lyra-teal) !important; font-family: "IBM Plex Mono", monospace !important; font-size: .75rem !important; }
+
+/* cards: the warm status tints read as glass over the night, not as paper */
+.card { background-color: var(--lyra-card) !important; border-color: var(--lyra-edge) !important; }
+.card .card { background-color: var(--lyra-raised) !important; }

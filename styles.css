@@ -1726,3 +1726,9 @@ button { transition: transform .18s var(--ease-out), background-color .2s, borde
 .testbar .tb-coins { display: inline-flex; align-items: center; gap: 5px; font: 600 11.5px var(--font-body); color: #e8ecf6; padding-left: 4px; }
 .testbar .tb-coins input { width: 82px; padding: 4px 7px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #fff; font: 600 12px var(--font-mono, monospace); }
 .testbar .tb-coins input:focus { outline: none; border-color: #3fc7b5; }
+
+/* Nabu Health is themed Lyra night (health/theme.css): the laptop screen, its boot screen and the panel frame
+   are dark too, so nothing flashes white while it loads */
+.tv-host, .tv-host.laptop, .tv-screen iframe, .health-frame { background: #141220 !important; }
+.health-frame { box-shadow: 0 0 0 1px #3a3350 !important; }
+.lap-boot { background: #141220 !important; color: #a197b8 !important; }

@@ -20910,17 +20910,22 @@ const y0 = (
   /* css */
   `
 :host {
-  --bt-bg: #0c1014;
-  --bt-panel: rgba(18, 24, 31, 0.86);
-  --bt-border: rgba(255, 255, 255, 0.10);
-  --bt-text: #e8edf2;
-  --bt-muted: #93a1b0;
-  --bt-accent: #5aa9e6;
-  --bt-ok: #3fb56b; --bt-watch: #e0a030; --bt-alert: #e5484d; --bt-nodata: #8a94a0;
+  /* Lyra night palette (matches the game and the themed Nabu Health app) */
+  --bt-bg: #120f1c;
+  --bt-panel: rgba(29, 26, 42, 0.88);
+  --bt-border: rgba(236, 230, 246, 0.10);
+  --bt-text: #ece6f6;
+  --bt-muted: #a197b8;
+  --bt-accent: #3fc7b5;
+  --bt-ok: #6fd38f; --bt-watch: #f2c14e; --bt-alert: #f07a8a; --bt-nodata: #8a84a0;
   display: block; position: relative; width: 100%; height: 100%; min-height: 320px;
   background: var(--bt-bg); color: var(--bt-text); overflow: hidden;
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 13px/1.4 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+.head h1 { font-family: "Chakra Petch", system-ui, sans-serif; }
+/* developer feeds (WebSocket, Bluetooth) only with the dev attribute: <body-twin dev> or bodytwin/index.html?dev */
+:host(:not([dev])) .field-row:has(.ws-url), :host(:not([dev])) .ble-btn { display: none !important; }
+summary { text-transform: none !important; letter-spacing: .01em !important; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .stage { position: absolute; inset: 0; }

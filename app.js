@@ -1257,7 +1257,7 @@ function startDailyTicker() {
 function openHealthApp() {
   if (screenZoom) setScreenZoom(false);
   openPanel("Nabu Health", (b) => {
-    b.innerHTML = `<div class="ha-bar"><span class="pill private">Your health data stays on this tablet</span><span class="small muted">The full Nabu Health app · chapters: Today, Vitals, Body systems, Sleep & mind, Labs, Environment, Guidance, NASA tech</span></div>
+    b.innerHTML = `<div class="ha-bar"><span class="pill private">Your health data stays on this tablet</span></div>
       <iframe id="health-frame" class="health-frame" src="health/index.html#${tvChapter}" title="Nabu Health"></iframe>`;
     cleanup = () => { const f = $("#health-frame"); if (f) { f.src = "about:blank"; f.remove(); } };
   }, { wide: true, xl: true });
