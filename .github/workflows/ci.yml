@@ -1,0 +1,24 @@
+# Runs every test on each push and pull request. Privacy, Guardian and drift tests must pass before merging.
+name: tests
+on: [push, pull_request]
+jobs:
+  node:
+    name: Node tests (Guardian, drift, privacy filters, sync API)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/guardian-test.js
+      - run: node tools/baseline-test.js
+      - run: node tools/privacy-test.js
+      - run: node tools/sync-api-test.js
+  browser:
+    name: Browser tests (headless Chrome)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tools/run-tests.sh
+        env:
+          CHROME: google-chrome
+          CHROME_FLAGS: --no-sandbox

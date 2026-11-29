@@ -279,7 +279,7 @@ function renderHub(b) {
 export function runTask(id) {
   const t = taskById(id), app = A();
   app.sub(L(...t.name), (b) => {
-    b.innerHTML = `<div class="card"><h3>${esc(L(...t.dom))}</h3><p>${esc(L(...t.how))}</p><button class="primary" id="nf-go">${L("Start", "Începe")}</button></div><div id="nf-box"></div>`;
+    b.innerHTML = `<div class="card"><h3>${esc(L(...t.dom))}</h3><p>${esc(L(...t.how))}</p><button class="primary" id="nf-go">${L("Start", "Începe")}</button></div><div id="nf-box" aria-live="polite"></div>`;
     let stop = () => {};
     app.setCleanup(() => stop());
     b.querySelector("#nf-go").onclick = (e) => {

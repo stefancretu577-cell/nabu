@@ -101,3 +101,8 @@ body[data-light="dark"] .stage { filter: brightness(.55) sepia(.2); }
 .nf-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(242,193,78,.15); color: var(--coin); font-size: 18px; }
 
 @media (prefers-reduced-motion: reduce) { .nf-stim, .nf-body .rg > *, .nf-tank .nf-gauge i { transition: none; } }
+
+/* accessibility: visible keyboard focus everywhere in the features, larger touch targets on phones */
+.nf-seg button:focus-visible, .nf-card:focus-visible, .nf-opts button:focus-visible, .nf-btns button:focus-visible, .hud-lab:focus-visible, [data-mod]:focus-visible, [data-cm]:focus-visible { outline: 2px solid var(--canyon); outline-offset: 2px; }
+@media (pointer: coarse) { .nf-seg button { min-height: 40px; padding: 8px 14px; } }
+.nf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
