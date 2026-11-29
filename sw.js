@@ -4,7 +4,7 @@
      time it is used, then served from the cache and refreshed in the background when the network is there.
    - /api/ (the live link) is never cached: sync.js keeps its own queue and sends when the link comes back.
    Bump VERSION when the shell changes. */
-const VERSION = "nabu-v6";
+const VERSION = "nabu-v7";
 const SHELL = [
   "./", "index.html", "doctor.html", "styles.css", "app.js", "monitor.js", "journal.js", "guardian.js", "sync.js", "sync-filter.js", "exercise.js",
   "health/index.html", "health/theme.css", "psy/index.html", "ared/index.html", "bodytwin/index.html", "bodytwin/twin.js", "research/scheduler.html",

@@ -1732,3 +1732,13 @@ button { transition: transform .18s var(--ease-out), background-color .2s, borde
 .tv-host, .tv-host.laptop, .tv-screen iframe, .health-frame { background: #141220 !important; }
 .health-frame { box-shadow: 0 0 0 1px #3a3350 !important; }
 .lap-boot { background: #141220 !important; color: #a197b8 !important; }
+
+/* Test-mode bar: never on top of a window's title. While a window is open (and always on small screens) it folds
+   into a small "Test mode" pill in the bottom-left corner; tap it to show the shortcuts, tap again to fold it. */
+.testbar .tb-tag { background: none; border: 0; cursor: pointer; }
+body:has(#panel:not([hidden])) .testbar { top: auto; right: auto; bottom: 12px; left: 12px; }
+body:has(#panel:not([hidden])) .testbar:not(.open) > :not(.tb-tag) { display: none; }
+@media (max-width: 700px) {
+  .testbar { top: auto; right: auto; bottom: 12px; left: 12px; max-width: calc(100vw - 24px); }
+  .testbar:not(.open) > :not(.tb-tag) { display: none; }
+}

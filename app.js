@@ -2712,7 +2712,7 @@ function riskReadout() {
 function testBar() {
   if ($("#testbar")) return;
   const b = document.createElement("div"); b.id = "testbar"; b.className = "testbar";
-  b.innerHTML = `<span class="tb-tag">Test mode</span>
+  b.innerHTML = `<button class="tb-tag" data-t="toggle" aria-expanded="false" title="Show or hide the test shortcuts">Test mode</button>
     <label class="tb-coins" title="Type any amount and press Enter">Coins <input id="tb-coins" type="number" min="0" step="1" inputmode="numeric"></label><button data-t="setcoins">Set</button><button data-t="coins">+500</button><button data-t="day">Next day</button><button data-t="week">+7 days</button>
     <button data-t="psy">Psychologist view ↗</button><button data-t="reset">Reset test</button><button data-t="exit" title="Leave test mode">✕</button>`;
   document.body.append(b); riskReadout();
@@ -2724,6 +2724,7 @@ function testBar() {
   ci.onfocus = () => ci.select(); setInterval(() => { if (document.activeElement !== ci) ci.value = S.coins; }, 1000);
   b.onclick = (e) => {
     const t = e.target.closest("button")?.dataset.t; if (!t) return;
+    if (t === "toggle") { const o = b.classList.toggle("open"); e.target.setAttribute("aria-expanded", o); return; }
     if (t === "coins") { S.coins += 500; save(); renderHUD(); toast("+500 coins"); }
     if (t === "setcoins") setCoins();
     if (t === "day") nextDay();
