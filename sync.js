@@ -50,6 +50,13 @@
   }
 
   let on = false, fails = 0, lastSent = "", ver = 0, busy = false, timer = null;
+  /* Earth link delay (demo): every change waits in a local queue for the configured light delay before it is sent,
+     like a message to Mars. localStorage "nabu.delayMin" = 0 (off, default) or 5–20 minutes. The queue is kept in
+     localStorage, so it survives a reload or going offline, and is sent when the link comes back (offline-first). */
+  const QKEY = "nabu.sync.queue." + SIDE;
+  const delayMs = () => Math.max(0, Math.min(40, +localStorage.getItem("nabu.delayMin") || 0)) * 60000;
+  let queue = get(QKEY) || [], lastQueued = queue.length ? queue[queue.length - 1].plain : "";
+  const saveQ = () => set(QKEY, queue.slice(-20));
   const bc = (() => { try { return new BroadcastChannel("nabu-link"); } catch { return null; } })();
   const bcCrew = (() => { try { return new BroadcastChannel("nabu-crew"); } catch { return null; } })();
   const api = (q) => `api/sync?room=${encodeURIComponent(link.room)}&${q}`;
@@ -78,23 +85,31 @@
     try {
       const keys = {}; for (const k in OUT) { const v = get(k); if (v != null) { const f = OUT[k](v); if (f != null) keys[k] = f; } }
       const plain = JSON.stringify(keys);
-      if (plain !== lastSent) {
-        const r = await fetch(api(`side=${SIDE}`), { method: "POST", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify({ enc: await seal(keys, SIDE) }) });
-        if (!r.ok) throw new Error(r.status); lastSent = plain;
-      }
+      if (plain !== lastQueued && plain !== lastSent) { queue.push({ due: Date.now() + delayMs(), plain }); lastQueued = plain; saveQ(); }
+      // send the newest change that has finished its light delay (older ones are superseded by it)
+      let k = -1; for (let i = 0; i < queue.length; i++) if (queue[i].due <= Date.now()) k = i;
+      if (k >= 0 && queue[k].plain !== lastSent) {
+        const item = queue[k];
+        const r = await fetch(api(`side=${SIDE}`), { method: "POST", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify({ enc: await seal(JSON.parse(item.plain), SIDE) }) });
+        if (!r.ok) throw new Error(r.status); lastSent = item.plain; queue = queue.slice(k + 1); saveQ();
+      } else if (k >= 0) { queue = queue.slice(k + 1); saveQ(); }
       const r = await fetch(api(`side=${OTHER}&since=${ver}`), { cache: "no-store", headers: headers() });
       if (!r.ok) throw new Error(r.status);
       const j = await r.json();
       if (!j.same && j.enc) { const keys = await open(j.enc, OTHER); ver = j.v; apply(keys); } else if (j.v < ver) ver = 0;
       fails = 0; if (!on) { on = true; window.dispatchEvent(new CustomEvent("nabu:sync", { detail: { room: link.room, on } })); }
     } catch {
-      if (++fails >= 4 && !on) { clearInterval(timer); timer = null; }
+      if (++fails >= 4 && !on) { clearInterval(timer); timer = null; }   // no server at all (local python server): stop
+      // once linked, keep trying: offline periods are expected, the queue is sent when the link is back
     } finally { busy = false; }
   }
   const start = () => { if (!timer) timer = setInterval(tick, 1500); setTimeout(tick, 300); };
   start();
   window.NABU_SYNC = {
     get on() { return on; },
+    // what is waiting for the light delay: { waiting, nextInMs, delayMin }
+    get queue() { const now = Date.now(), w = queue.filter((q) => q.due > now); return { waiting: w.length, nextInMs: w.length ? w[w.length - 1].due - now : 0, delayMin: delayMs() / 60000 }; },
+    setDelay(min) { try { localStorage.setItem("nabu.delayMin", String(Math.max(0, Math.min(40, +min || 0)))); } catch {} },
     // a short, non-secret label to tell links apart on screen (the first characters of the room id)
     get label() { return link ? link.room.slice(0, 5).toUpperCase() : ""; },
     get room() { return link ? link.room.slice(0, 5).toUpperCase() : ""; },
