@@ -246,13 +246,28 @@ export function todaysSet(day) { const k = (day * 3) % TASKS.length; return [0, 
 
 /* ───────── panels ───────── */
 export function openCognition(push) {
-  const app = A(); (push ? app.sub : app.openPanel)(L("Cognition · daily tasks"), renderHub, { wide: true });
+  const app = A(); (push ? app.sub : app.openPanel)(L("Cognition"), renderHub, { wide: true });
 }
-function lvTag(d) {
-  if (!d.ready) return `<span class="nf-tag info">${L(`baseline: ${d.need} more`)}</span>`;
-  const cls = ["ok", "warn", "bad"][d.level];
-  return `<span class="nf-tag ${cls}">${[L("steady"), L("watch"), L("drifting")][d.level]}</span>`;
+// one small drawing per task, made from what you actually do in it
+const GLYPH = {
+  pvt: `<circle cx="24" cy="24" r="6" class="f"/><path d="M8 40 L18 30 M40 8 L30 18 M8 8 L18 18"/>`,
+  memory: `<rect x="8" y="8" width="9" height="9" rx="2" class="f"/><rect x="20" y="8" width="9" height="9" rx="2"/><rect x="32" y="8" width="9" height="9" rx="2"/><rect x="8" y="20" width="9" height="9" rx="2"/><rect x="20" y="20" width="9" height="9" rx="2" class="f"/><rect x="32" y="20" width="9" height="9" rx="2"/><rect x="8" y="32" width="9" height="9" rx="2"/><rect x="20" y="32" width="9" height="9" rx="2"/><rect x="32" y="32" width="9" height="9" rx="2" class="f"/>`,
+  nback: `<path d="M10 30 L16 18 L22 30 Z" class="f"/><path d="M26 30 L32 18 L38 30 Z"/><path d="M12 38 Q24 46 36 38" /><path d="M33 35 L36 38 L33 41"/>`,
+  attention: `<path d="M6 24 L12 18 M6 24 L12 30 M16 24 L22 18 M16 24 L22 30"/><path d="M42 24 L36 18 M42 24 L36 30" class="hot"/><path d="M32 24 L26 18 M32 24 L26 30"/>`,
+  spatial: `<path d="M8 12 h8 v16 h8 v6 h-16 z" class="f"/><path d="M40 12 h-8 v16 h-8 v6 h16 z"/><path d="M24 6 v36" class="dash"/>`,
+  risk: `<rect x="15" y="10" width="18" height="30" rx="6"/><rect x="18" y="22" width="12" height="15" rx="3" class="f"/><path d="M24 4 v6 M19 6 h10"/>`,
+  emotion: `<circle cx="24" cy="24" r="16"/><circle cx="18" cy="21" r="1.8" class="f"/><circle cx="30" cy="21" r="1.8" class="f"/><path d="M17 29 Q24 35 31 29"/>`,
+  reasoning: `<rect x="7" y="7" width="14" height="14" rx="3"/><rect x="27" y="7" width="14" height="14" rx="3"/><rect x="7" y="27" width="14" height="14" rx="3"/><rect x="27" y="27" width="14" height="14" rx="3" class="dash"/><circle cx="14" cy="14" r="2" class="f"/><circle cx="31" cy="14" r="2" class="f"/><circle cx="37" cy="14" r="2" class="f"/><circle cx="11" cy="34" r="2" class="f"/><circle cx="17" cy="34" r="2" class="f"/><circle cx="14" cy="38" r="2" class="f"/>`,
+  tracking: `<path d="M6 34 Q16 10 26 24 T44 14" class="dash"/><circle cx="36" cy="18" r="5" class="f"/>`,
+  tapping: `<circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="9"/><circle cx="24" cy="24" r="3" class="f"/>`,
+};
+const glyph = (id, cls = "") => `<svg class="cg-glyph ${cls}" viewBox="0 0 48 48" aria-hidden="true">${GLYPH[id] || ""}</svg>`;
+// status in words, with a coloured dot
+function status(d) {
+  if (!d.ready) return `<span class="cg-st cg-nb">${L(`Baseline: ${d.need} more`)}</span>`;
+  return `<span class="cg-st lv${d.level}"><i></i>${[L("Steady"), L("Watch"), L("Drifting")][d.level]}</span>`;
 }
+const lvTag = status;
 export function sparkSVG(series, base, dir, w = 120, h = 30) {
   if (!series.length) return "";
   const vs = series.map((x) => x.v), lo = Math.min(...vs, base ? base.mean - 2 * base.sd : Infinity), hi = Math.max(...vs, base ? base.mean + 2 * base.sd : -Infinity);
@@ -261,29 +276,45 @@ export function sparkSVG(series, base, dir, w = 120, h = 30) {
   return `<svg class="nf-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${L("trend")}">${band}<polyline points="${series.map((x, i) => `${sx(i)},${sy(x.v)}`).join(" ")}" class="ln"/>${series.map((x, i) => (x.pre ? `<circle cx="${sx(i)}" cy="${sy(x.v)}" r="1.8" class="pre"/>` : "")).join("")}</svg>`;
 }
 function renderHub(b) {
-  const app = A(), S = app.S, today = todaysSet(S.day).map((t) => t.id), dr = cogDrift(S), got = S.daily.got;
-  const card = (t) => { const d = dr.find((x) => x.id === t.id), done = got["cog_" + t.id];
-    return `<button class="earn-card nf-card ${done ? "done" : ""} ${today.includes(t.id) ? "today" : ""}" data-task="${t.id}">
-      <span class="t">${esc(L(...t.name))}</span><span class="d">${esc(L(...t.dom))} · ${t.min} min</span>
-      <span class="nf-mini">${sparkSVG(d.series.slice(-10), d.base, t.dir, 90, 22)}${lvTag(d)}</span>
-      <span class="r">${done ? L("done today") : "+" + COG_COIN}</span></button>`; };
-  b.innerHTML = `<p class="muted">${L("Short daily tasks, one per thinking skill, modelled on NASA's Cognition battery. Each result is compared only with your own first sessions.")}</p>
-    <div class="nf-note">${L("Coins are for taking part, never for the score. A bad day pays the same as a good one, so there is no reason to try to look better than you feel.")}</div>
-    <h3>${L("Today's three")}</h3><div class="earn-grid">${TASKS.filter((t) => today.includes(t.id)).map(card).join("")}</div>
-    <h3>${L("All tasks")}</h3><div class="earn-grid">${TASKS.filter((t) => !today.includes(t.id)).map(card).join("")}</div>
-    <div class="card"><h3>${L("Your trends")}</h3><table class="nf-table"><thead><tr><th>${L("Measure")}</th><th>${L("Baseline")}</th><th>${L("Now (smoothed)")}</th><th>${L("Trend")}</th><th></th></tr></thead><tbody>
-    ${dr.map((d) => `<tr><td>${esc(L(...d.name))}</td><td class="mono">${d.ready ? r1(d.base.mean) + " " + d.unit : "–"}</td><td class="mono">${d.ready && d.sessions ? r1(d.ewma) + " " + d.unit : "–"}</td><td>${sparkSVG(d.series.slice(-14), d.base, d.dir)}</td><td>${lvTag(d)}</td></tr>`).join("")}
-    </tbody></table><p class="muted small">${L("The shaded band is your usual range (baseline ± 1 SD). The trend is smoothed (EWMA), so one bad day does not raise a flag.")}</p></div>`;
+  const app = A(), S = app.S, set = todaysSet(S.day), dr = cogDrift(S), got = S.daily.got;
+  const doneN = set.filter((x) => got["cog_" + x.id]).length, R = 22, C = 2 * Math.PI * R;
+  const tile = (t) => { const d = dr.find((x) => x.id === t.id), done = got["cog_" + t.id];
+    return `<button class="cg-tile ${done ? "done" : ""}" data-task="${t.id}">
+      ${glyph(t.id, "big")}
+      <span class="cg-name">${esc(L(...t.name))}</span>
+      <span class="cg-skill">${esc(L(...t.dom))}</span>
+      <span class="cg-foot">${status(d)}<em>${done ? `<b class="cg-check">✓</b> ${L("Done")}` : `+${COG_COIN} <i class="cg-coin"></i>`}</em></span></button>`; };
+  const row = (d) => { const task = taskById(d.id), last = d.series[d.series.length - 1];
+    return `<button class="cg-row" data-${task ? "task" : "tests"}="${d.id}">
+      ${glyph(d.id)}
+      <span class="cg-rn"><b>${esc(task ? L(...task.name) : L(...d.name))}</b><small>${esc(task ? L(...task.dom) : L("In Cognitive tests"))}</small></span>
+      <span class="cg-rs">${sparkSVG(d.series.slice(-14), d.base, d.dir, 120, 28)}</span>
+      ${status(d)}
+      <span class="cg-rv">${last ? `${r1(last.v)}<small> ${esc(d.unit)}</small>` : "–"}</span>
+      <span class="cg-chev" aria-hidden="true">›</span></button>`; };
+  b.innerHTML = `<div class="cg">
+    <header class="cg-head">
+      <div><h2 class="cg-title">${L("Today's check-in")}</h2><p>${L("Three short games. Each result is compared only with your own first sessions, never with anyone else.")}</p></div>
+      <div class="cg-ring" role="img" aria-label="${L(`${doneN} of 3 done today`)}"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="${R}" class="tr"/><circle cx="26" cy="26" r="${R}" class="pr" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - doneN / 3)}"/></svg><span><b>${doneN}</b>/3</span></div>
+    </header>
+    <div class="cg-today">${set.map(tile).join("")}</div>
+    <p class="cg-coinnote"><i class="cg-coin"></i>${L("Coins are for taking part, never for the score. A bad day pays the same as a good one.")}</p>
+    <h3 class="cg-h">${L("All skills")}</h3>
+    <div class="cg-list" role="list">${dr.map(row).join("")}</div>
+    <p class="cg-foot-note">${L("The shaded band is your usual range. The line is smoothed, so one bad day does not raise a flag; a few in a row do.")}</p>
+  </div>`;
   b.querySelectorAll("[data-task]").forEach((x) => (x.onclick = () => runTask(x.dataset.task)));
+  b.querySelectorAll("[data-tests]").forEach((x) => (x.onclick = () => app.openTests(true)));
 }
 export function runTask(id) {
   const t = taskById(id), app = A();
   app.sub(L(...t.name), (b) => {
-    b.innerHTML = `<div class="card"><h3>${esc(L(...t.dom))}</h3><p>${esc(L(...t.how))}</p><button class="primary" id="nf-go">${L("Start")}</button></div><div id="nf-box" aria-live="polite"></div>`;
+    b.innerHTML = `<div class="cg-intro">${glyph(t.id, "big")}<div><span class="cg-skill">${esc(L(...t.dom))} · ${L(`about ${t.min} min`)}</span>
+      <p>${esc(L(...t.how))}</p><button class="primary cg-go" id="nf-go">${L("Start")}</button></div></div><div id="nf-box" aria-live="polite"></div>`;
     let stop = () => {};
     app.setCleanup(() => stop());
     b.querySelector("#nf-go").onclick = (e) => {
-      e.target.closest(".card").hidden = true;
+      e.target.closest(".cg-intro").hidden = true;
       const box = b.querySelector("#nf-box");
       stop = t.run(box, (res) => { stop(); stop = () => {}; done(b, t, res); }) || (() => {});
       box.querySelector(".nf-arena")?.focus?.();
@@ -302,7 +333,7 @@ function done(b, t, res) {
   const cmp = !d.ready ? L(`This builds your baseline (${d.need} more session${d.need === 1 ? "" : "s"} to go).`)
     : d.level === 0 ? L("Within your usual range.") : d.level === 1 ? L("A little off your usual range lately. Worth watching, nothing more.")
     : L("Drifting from your usual range over several sessions.");
-  b.querySelector("#nf-box").innerHTML = `<div class="card"><h3>${L("Done")}: <span class="mono">${clean.v} ${t.unit}</span></h3><p>${cmp}</p>
+  b.querySelector("#nf-box").innerHTML = `<div class="card cg-result">${glyph(t.id, "big")}<div class="cg-score"><b>${clean.v}</b><span>${esc(t.unit)}</span></div><p>${cmp}</p>
     ${d.ready ? `<p>${sparkSVG(d.series.slice(-14), d.base, t.dir, 260, 54)}</p>` : ""}
     <p class="muted small">${first ? L(`+${COG_COIN} coins for taking part.`) : L("Already rewarded today; the result still counts for your trend.")}</p>
     ${d.level >= 2 ? `<button class="primary" id="nf-cm">${L("See self-care options")}</button>` : ""}
