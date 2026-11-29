@@ -2678,13 +2678,14 @@ function openTab(url, name) { let w = null; try { w = window.open("", name); if 
   addEventListener("keydown", (e) => { if (!gate.hidden && !gate.classList.contains("leaving") && (e.key === "1" || e.key === "2")) $(e.key === "1" ? "#gate-astro" : "#gate-psy").click(); });
 })();
 
-// The link code the psychologist types on their console to follow this astronaut live from another device.
+// The secure link the psychologist opens (or pastes into "Link") to follow this astronaut live from another device.
+// The label is only the first letters of the room id, to tell links apart; the secret part is in the copied link.
 function showLinkCode() {
   const b = $("#link-code"); if (!b || !window.NABU_SYNC) return;
-  const upd = () => { $("#link-code-v").textContent = NABU_SYNC.room; b.hidden = !NABU_SYNC.on; };
+  const upd = () => { $("#link-code-v").textContent = NABU_SYNC.label; b.hidden = !NABU_SYNC.on; };
   upd(); addEventListener("nabu:sync", upd);
-  b.onclick = () => { try { navigator.clipboard.writeText(NABU_SYNC.room).catch(() => {}); } catch {}
-    toast(`Link code ${NABU_SYNC.room} copied. On the psychologist's console, type it in “Link code”.`); };
+  b.onclick = () => { try { navigator.clipboard.writeText(NABU_SYNC.shareUrl).catch(() => {}); } catch {}
+    toast(`Secure link ${NABU_SYNC.label}… copied. Open it on the psychologist's device, or paste it into “Link” on the console. Only share it with your psychologist.`); };
 }
 // test mode: what the fatigue camera sees right now, so a tester knows when "Are you OK?" is about to come
 function riskReadout() {

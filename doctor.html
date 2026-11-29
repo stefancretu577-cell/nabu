@@ -206,7 +206,7 @@ th { color: var(--mut); font: 500 12px var(--fb); } td.n { font-family: var(--fm
   <div class="hstat"><span>Mission day <b id="h-day">1</b> / 180</span><span>Light delay <b id="h-delay">–</b></span></div>
   <div class="presence" id="presence"></div>
   <div class="me"><span class="av" style="--ax:3;--ay:3"></span><span><b>Dr. Irina Matei</b><small>Cognitive psychologist</small></span></div>
-  <label class="linkbox" title="The link code shown at the top of the astronaut's Nabu"><span>Link code</span><input id="room" maxlength="8" spellcheck="false" autocomplete="off" placeholder="—"><i id="room-st"></i></label>
+  <label class="linkbox" title="Paste the secure link copied from the Link button at the top of the astronaut's Nabu"><span>Link</span><input id="room" spellcheck="false" autocomplete="off" placeholder="paste link"><i id="room-st"></i></label>
   <button class="freeze" id="freeze" title="Pause updates while you read; nothing is lost"><i></i><span>Live</span></button>
   <button class="switch" id="astro-tab" title="Open the astronaut's Nabu in another tab (both stay open)">Astronaut ↗</button>
   <button class="switch" id="switch">Switch account</button>
@@ -229,6 +229,7 @@ th { color: var(--mut); font: 500 12px var(--fb); } td.n { font-family: var(--fm
   </div>
 </div>
 <script>window.NABU_SIDE = "d";</script>
+<script src="sync-filter.js"></script>
 <script src="sync.js"></script>
 <script>
 /* The psychologist's side of Nabu. Live data comes from the astronaut's account (same browser in this prototype):
@@ -237,7 +238,7 @@ th { color: var(--mut); font: 500 12px var(--fb); } td.n { font-family: var(--fm
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const raw = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-// Astronaut data arrives either from this browser (same device) or through the link code (any device): use whichever is fresher.
+// Astronaut data arrives either from this browser (same device) or through the secure link (any device, end-to-end encrypted): use whichever is fresher.
 const MIRROR = { "nabu.en.v2": "nabu.sync.en", "nabu.live": "nabu.sync.live", "nabu.inbox.replies": "nabu.sync.replies" };
 const read = (k, d) => { const m = MIRROR[k]; if (m && (raw("nabu.sync.live", {}).at || 0) > (raw("nabu.live", {}).at || 0)) return raw(m, d); return raw(k, d); };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -585,11 +586,15 @@ paintFreeze(); setInterval(stamp, 5000);
 
 (() => {
   const inp = $("#room"), st = $("#room-st"); if (!inp) return;
-  inp.value = (window.NABU_SYNC && NABU_SYNC.room) || "";
+  // shows only the short label; the secret link is pasted in, used, and never shown again
+  inp.value = (window.NABU_SYNC && NABU_SYNC.label) || "";
   const show = () => { st.className = window.NABU_SYNC && NABU_SYNC.on && inp.value ? "ok" : inp.value ? "wait" : ""; };
   inp.addEventListener("change", () => {
+    if (!window.NABU_SYNC) return;
+    if (inp.value === NABU_SYNC.label) return;
+    if (!NABU_SYNC.setLink(inp.value)) { toast("That is not a Nabu link. Copy it with the Link button on the astronaut's Nabu."); inp.value = NABU_SYNC.label; return; }
     ["nabu.sync.en", "nabu.sync.live", "nabu.sync.replies"].forEach((k) => localStorage.removeItem(k));
-    window.NABU_SYNC && NABU_SYNC.setRoom(inp.value); forceNext = true; render(); show();
+    inp.value = NABU_SYNC.label; forceNext = true; render(); show();
   });
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
   window.addEventListener("nabu:sync", show); setInterval(show, 2000); show();

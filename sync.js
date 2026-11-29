@@ -1,29 +1,59 @@
-/* Live link across devices. The astronaut's Nabu and the psychologist's console share a short link code (a "room").
-   Each side posts its own keys to /api/sync and polls the other side's. Only what the console is allowed to see leaves
-   the astronaut's device: mission day, test and assessment results, activity, Guardian category flags, mood scores and
-   fatigue readings. Never journal text, questionnaire answers or camera images.
+/* Live link across devices. The astronaut's Nabu and the psychologist's console share a link:
+     doctor.html#link=<room>.<token>.<key>
+   room  – 128-bit random id the server files the data under
+   token – 128-bit secret the server checks on every request (it stores only a hash)
+   key   – 256-bit AES-GCM key. It stays in the #fragment, which browsers never send to a server, so the server only
+           ever holds ciphertext.
+   Each side posts its own keys to /api/sync and polls the other side's. Every key goes through sync-filter.js first,
+   which copies only the allowed fields (see PRIVACY.md): never journal text, questionnaire answers or camera images,
+   except the one emergency still when the astronaut does not answer "Are you OK?".
    Without the server (e.g. a local python server) it switches itself off and the same-browser link keeps working. */
 (function () {
   const SIDE = window.NABU_SIDE === "d" ? "d" : "a", OTHER = SIDE === "a" ? "d" : "a";
+  const F = window.NABU_SYNC_FILTER, OUT = F ? F.OUT[SIDE] : {};
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  const qs = new URLSearchParams(location.search);
-  let room = (qs.get("room") || localStorage.getItem("nabu.room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!room && SIDE === "a") { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; room = Array.from({ length: 5 }, () => A[Math.floor(Math.random() * A.length)]).join(""); }
-  if (room) try { localStorage.setItem("nabu.room", room); } catch {}
+  const subtle = window.crypto && crypto.subtle;
 
-  const safeState = (S) => S && ({
-    day: S.day, pvt: S.pvt, psy: S.psy, activity: (S.activity || []).slice(-200), mood: S.mood,
-    bgFatigue: (S.bgFatigue || []).slice(-120), guard: S.guard ? { sent: S.guard.sent || [], scans: S.guard.scans || [] } : undefined,
-  });
-  const OUT = SIDE === "a"
-    ? { "nabu.en.v2": safeState, "nabu.live": (x) => x, "nabu.inbox.replies": (x) => x, "nabu.crew.msg": (x) => x }
-    : { "nabu.inbox": (x) => x };
+  // base64url helpers
+  const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const rand = (n) => b64u(crypto.getRandomValues(new Uint8Array(n)));
+  const LINK = /^([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$/;
+  // accepts the bare link string, a full URL with #link=…, or anything containing it
+  function parseLink(text) {
+    const t = String(text || "").trim(), m = t.match(/link=([A-Za-z0-9_.-]+)/), v = m ? m[1] : t;
+    const p = v.match(LINK); return p ? { room: p[1], token: p[2], key: p[3], raw: v } : null;
+  }
 
-  let on = false, fails = 0, lastSent = "", ver = 0, busy = false;
+  let link = null;
+  const fromHash = parseLink(location.hash);
+  if (fromHash) { link = fromHash; try { history.replaceState(null, "", location.pathname + location.search); } catch {} }
+  else link = parseLink(localStorage.getItem("nabu.link"));
+  if (!link && SIDE === "a" && subtle) link = parseLink(`${rand(16)}.${rand(16)}.${rand(32)}`);
+  try { localStorage.removeItem("nabu.room"); if (link) localStorage.setItem("nabu.link", link.raw); } catch {} // old 5-letter codes are not used any more
+
+  let aes = null, aesFor = "";
+  async function key() {
+    if (aes && aesFor === link.key) return aes;
+    aes = await subtle.importKey("raw", unb64u(link.key), "AES-GCM", false, ["encrypt", "decrypt"]); aesFor = link.key; return aes;
+  }
+  const te = new TextEncoder(), td = new TextDecoder();
+  async function seal(obj, side) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(link.room + side) }, await key(), te.encode(JSON.stringify(obj)));
+    return { iv: b64u(iv), ct: b64u(new Uint8Array(ct)) };
+  }
+  async function open(enc, side) {
+    const pt = await subtle.decrypt({ name: "AES-GCM", iv: unb64u(enc.iv), additionalData: te.encode(link.room + side) }, await key(), unb64u(enc.ct));
+    return JSON.parse(td.decode(pt));
+  }
+
+  let on = false, fails = 0, lastSent = "", ver = 0, busy = false, timer = null;
   const bc = (() => { try { return new BroadcastChannel("nabu-link"); } catch { return null; } })();
   const bcCrew = (() => { try { return new BroadcastChannel("nabu-crew"); } catch { return null; } })();
-  const api = (q) => `api/sync?room=${encodeURIComponent(room)}&${q}`;
+  const api = (q) => `api/sync?room=${encodeURIComponent(link.room)}&${q}`;
+  const headers = () => ({ Authorization: `Bearer ${link.token}` });
 
   function apply(keys) {
     if (SIDE === "d") {
@@ -43,26 +73,38 @@
     }
   }
   async function tick() {
-    if (!room || busy || document.hidden && SIDE === "d") return;
+    if (!link || !subtle || !F || busy || document.hidden && SIDE === "d") return;
     busy = true;
     try {
-      const keys = {}; for (const k in OUT) { const v = get(k); if (v != null) keys[k] = OUT[k](v); }
-      const body = JSON.stringify({ keys });
-      if (body !== lastSent) {
-        const r = await fetch(api(`side=${SIDE}`), { method: "POST", headers: { "Content-Type": "application/json" }, body });
-        if (!r.ok) throw new Error(r.status); lastSent = body;
+      const keys = {}; for (const k in OUT) { const v = get(k); if (v != null) { const f = OUT[k](v); if (f != null) keys[k] = f; } }
+      const plain = JSON.stringify(keys);
+      if (plain !== lastSent) {
+        const r = await fetch(api(`side=${SIDE}`), { method: "POST", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify({ enc: await seal(keys, SIDE) }) });
+        if (!r.ok) throw new Error(r.status); lastSent = plain;
       }
-      const r = await fetch(api(`side=${OTHER}&since=${ver}`), { cache: "no-store" });
+      const r = await fetch(api(`side=${OTHER}&since=${ver}`), { cache: "no-store", headers: headers() });
       if (!r.ok) throw new Error(r.status);
-      const j = await r.json(); if (!j.same && j.keys) { ver = j.v; apply(j.keys); } else if (j.v < ver) ver = 0;
-      fails = 0; if (!on) { on = true; window.dispatchEvent(new CustomEvent("nabu:sync", { detail: { room, on } })); }
+      const j = await r.json();
+      if (!j.same && j.enc) { const keys = await open(j.enc, OTHER); ver = j.v; apply(keys); } else if (j.v < ver) ver = 0;
+      fails = 0; if (!on) { on = true; window.dispatchEvent(new CustomEvent("nabu:sync", { detail: { room: link.room, on } })); }
     } catch {
-      if (++fails >= 4 && !on) { clearInterval(timer); }
+      if (++fails >= 4 && !on) { clearInterval(timer); timer = null; }
     } finally { busy = false; }
   }
-  const timer = setInterval(tick, 1500); setTimeout(tick, 300);
+  const start = () => { if (!timer) timer = setInterval(tick, 1500); setTimeout(tick, 300); };
+  start();
   window.NABU_SYNC = {
-    get room() { return room; }, get on() { return on; },
-    setRoom(code) { room = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); try { localStorage.setItem("nabu.room", room); } catch {} ver = 0; lastSent = ""; tick(); },
+    get on() { return on; },
+    // a short, non-secret label to tell links apart on screen (the first characters of the room id)
+    get label() { return link ? link.room.slice(0, 5).toUpperCase() : ""; },
+    get room() { return link ? link.room.slice(0, 5).toUpperCase() : ""; },
+    // the link to open on the psychologist's device; the key never leaves the #fragment
+    get shareUrl() { return link ? new URL(`doctor.html#link=${link.raw}`, location.href).href : ""; },
+    // paste a link (or the bare link string); returns false when it is not a valid link
+    setLink(text) {
+      const p = parseLink(text); if (!p) return false;
+      link = p; try { localStorage.setItem("nabu.link", p.raw); } catch {} ver = 0; lastSent = ""; on = false; fails = 0; start(); return true;
+    },
   };
+  window.NABU_SYNC.setRoom = window.NABU_SYNC.setLink; // older callers
 })();
