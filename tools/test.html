@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nabu tests</title>
+<!-- Runs one or more test modules in the browser: tools/test.html?t=guardian-test.js,privacy-test.js
+     Each module exports run() → { pass, text }. Results go into the out element; headless Chrome can print them with --dump-dom. -->
+<pre id="out">running</pre>
+<script type="module">
+  const names = (new URLSearchParams(location.search).get("t") || "guardian-test.js").split(",");
+  const out = [];
+  let allPass = true;
+  for (const n of names) {
+    try { const m = await import("./" + n); const r = await m.run(); out.push(r.text); allPass &&= r.pass; }
+    catch (e) { out.push(`${n}: ERROR ${e.stack || e}`); allPass = false; }
+  }
+  document.getElementById("out").textContent = out.join("\n\n") + `\n\n${allPass ? "ALL PASS" : "SOME FAILED"}`;
+</script>
