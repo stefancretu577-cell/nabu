@@ -668,7 +668,7 @@ function create(opts = {}){
         c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7);
       } catch (e){ return null; }
     }
-    function whereNow(){ try { return root.__nabuWhere || (root.parent && root.parent !== root && root.parent.__nabuWhere) || null; } catch (e){ return root.__nabuWhere || null; } }
+    function whereNow(){ try { const S = root.NABU_SAFETY || (root.parent && root.parent !== root && root.parent.NABU_SAFETY); return (S && S.roomNow && S.roomNow()) || null; } catch (e){ return null; } }   // the real room (safety watch), never the game's
     function askOK(r, why){
       r.suspOpen = true; FrameUI.popup(false); root.__nbmLastPrompt = performance.now();
       const atS = Math.round((performance.now() - r.t0) / 1000), phase = r.engine.phase ? r.engine.phase.name : null;

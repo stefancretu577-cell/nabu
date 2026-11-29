@@ -23,16 +23,28 @@ Each key goes through `sync-filter.js`, which copies only the fields listed here
 | `nabu.en.v2` (features) | astronaut | Cognition results (task id and numeric score per session) and drift levels. Sleep log as numbers (bed and wake minutes, hours, quality 1–5, nap minutes). Workload: hours and the NASA-TLX **mean** only (the six item ratings are never stored). Crew: **only the crew aggregate** (mean, spread and % tension, for days with at least 3 answers; days with fewer are sent as "hidden"). Body twin: daily sensor summaries and 14-day scan summaries, with flag levels. Self-care: which option was used, why it was offered, and 0–100 before/after ratings. |
 | `nabu.live` | astronaut | Heartbeat: time, whether the camera is on, the room or panel name, day, coins, and the live eye numbers (face found, closure, PERCLOS this minute, blinks, slow closures). |
 | `nabu.inbox.replies` | astronaut | Which button the astronaut pressed on a note from the psychologist: `accepted`, `later` or `read`, with the note id and time. No typed text. |
-| `nabu.crew.msg` | astronaut | Emergency messages. `incap`: the app's reason (for example "No answer during PVT: eyes closed"), the room, the time and **the emergency still**. `cancel`: the astronaut answered after the alert. |
+| `nabu.crew.msg` | astronaut | Emergency messages. `incap`: no answer to "Are you OK?", with the reason, the event, **the real room**, the signals, **the still of the last position** and a clip id. `hazard`: fire, crash or shaking, with the same fields. `cancel`: the astronaut answered after the alert. The video itself travels separately, encrypted. |
 | `nabu.inbox` | psychologist | The psychologist's own notes and call requests to the astronaut. |
 
-### The one exception: the emergency still
+### The one exception: emergencies
 
-When the fatigue monitor sees a risk pattern (eyes closed for 6 s, sleep after microsleeps, a head drop or a faint pattern) it asks "Are you OK?". Only if there is **no answer in time** is a single 480 px JPEG frame added to the `incap` message, so the crew and the psychologist can see whether the astronaut is safe. This was agreed before flight.
+There are two kinds of emergency. Only in these cases does anything from the camera or microphone leave the device.
 
-- It is sent only with `kind: "incap"`. A `cancel` message never carries an image, and only `data:image/jpeg` is accepted.
-- It is end-to-end encrypted like everything else.
-- The console keeps it for 24 hours.
+- **No answer to "Are you OK?".** The fatigue monitor (eyes closed for 6 s, sleep after microsleeps, a head drop) or the **Safety watch** (a suspected faint or fall: a fast drop, then lying or slumped, then still for 5 s) asks the astronaut, and nobody answers within 15 seconds.
+- **A hazard on the base.** The Safety watch detects fire (flickering flame colours on camera, or a smoke or fire alarm heard), a crash (breaking glass, an explosion) or strong shaking.
+
+The alarm then sends:
+
+| What | Details |
+|---|---|
+| A photo of the last position | One 480 px JPEG (`snapshot`). For a faint or fall, it's the last frame in which the person was visible. |
+| The real room | The room recognised from the camera picture, compared with reference photos the crew took in each room. The references stay on the device as image embeddings (numbers), never as pictures. It is never the room the game is showing. |
+| What was detected | The event (`faint`, `fall`, `fire`, `crash`, `shaking`) and the signals in words, e.g. "fast drop, lying (torso 75°), still 6 s, thud heard". |
+| A 16-second video with sound | 8 s before and 8 s after the alarm, about 400 KB. It is sent on its own (`NABU_SYNC.sendClip`), end-to-end encrypted with the link key, and stored by the server for 24 hours. |
+
+Who receives it: the crew on the base and the psychologist's console. The console keeps photos and videos for 24 hours, then deletes them.
+
+At all other times, the camera, microphone and motion sensor are analysed on the device and dropped. The Safety watch keeps a rolling recording of the last few seconds in memory only, so the video can include the moments before the alarm. Nothing is kept or sent unless there is an alarm.
 
 ## How the link is protected
 

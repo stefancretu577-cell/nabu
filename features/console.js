@@ -56,6 +56,27 @@ window.NABU_CONSOLE_EXT = function (main, { live, S }) {
   box.querySelectorAll("[data-delay]").forEach((x) => (x.onclick = () => { localStorage.setItem("nabu.delayMin", x.dataset.delay); window.NABU_SYNC?.setDelay?.(+x.dataset.delay); box.querySelectorAll("[data-delay]").forEach((y) => y.classList.toggle("on", y === x)); }));
   main.append(box);
 };
+// emergency videos: from this browser (same device) or downloaded through the encrypted link, then played here
+import { getClip, putClip, sweep } from "./safety/clips.js";
+const urls = new Map(), tries = new Map();
+window.NABU_CLIPS = {
+  async fill(root) {
+    for (const el of root.querySelectorAll("[data-clip]")) {
+      const id = el.dataset.clip;
+      let url = urls.get(id);
+      if (!url) {
+        let blob = await getClip(id).catch(() => null);
+        if (!blob && window.NABU_SYNC?.fetchClip) { blob = await NABU_SYNC.fetchClip(id).catch(() => null); if (blob) await putClip(id, blob).catch(() => {}); }
+        if (blob) { url = URL.createObjectURL(blob); urls.set(id, url); }
+      }
+      if (url) el.innerHTML = `<video controls playsinline preload="metadata" src="${url}" aria-label="Emergency video, 8 s before and 8 s after the alarm"></video>`;
+      else { const n = (tries.get(id) || 0) + 1; tries.set(id, n); el.textContent = n > 40 ? "Video not available" : "Video arriving…"; if (n <= 40) setTimeout(() => el.isConnected && window.NABU_CLIPS.fill(el.parentElement), 4000); }
+    }
+  },
+};
+sweep().catch(() => {});
+// the emergency list may have been drawn before this module loaded: fill its videos now
+{ const inc = document.querySelector("#incidents"); if (inc) window.NABU_CLIPS.fill(inc); }
 // make the console redraw now that the extension is here
 window.dispatchEvent(new StorageEvent("storage", { key: "nabu.en.v2" }));
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});

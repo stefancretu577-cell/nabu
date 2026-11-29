@@ -122,4 +122,23 @@
     },
   };
   window.NABU_SYNC.setRoom = window.NABU_SYNC.setLink; // older callers
+
+  /* Emergency clips: sent once, separately from the live state (too big to poll), encrypted with the same link key.
+     The room id, "clip" and the clip id are bound in as associated data. Kept 24 h by the server. */
+  const b64big = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  const okId = (id) => /^[A-Za-z0-9]{6,40}$/.test(id);
+  window.NABU_SYNC.sendClip = async (id, blob) => {
+    if (!link || !subtle || !okId(id) || SIDE !== "a") return false;
+    const iv = crypto.getRandomValues(new Uint8Array(12)), data = new Uint8Array(await blob.arrayBuffer());
+    const ct = await subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(link.room + "clip" + id) }, await key(), data);
+    const r = await fetch(api(`side=a&clip=${id}`), { method: "POST", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify({ enc: { iv: b64u(iv), ct: b64big(new Uint8Array(ct)) }, type: blob.type }) });
+    return r.ok;
+  };
+  window.NABU_SYNC.fetchClip = async (id) => {
+    if (!link || !subtle || !okId(id)) return null;
+    const r = await fetch(api(`side=a&clip=${id}`), { cache: "no-store", headers: headers() });
+    if (!r.ok) return null; const j = await r.json(); if (!j.enc) return null;
+    const pt = await subtle.decrypt({ name: "AES-GCM", iv: unb64u(j.enc.iv), additionalData: te.encode(link.room + "clip" + id) }, await key(), unb64u(j.enc.ct));
+    return new Blob([pt], { type: /^video\/(webm|mp4)/.test(j.type || "") ? j.type : "video/webm" });
+  };
 })();

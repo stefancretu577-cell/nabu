@@ -2,8 +2,9 @@
    only the listed fields and drop everything else. Numbers stay numbers, booleans stay booleans, and the few strings
    allowed are labels made by the app (room names, test names, "Mood check-in · …"), cut to a short length.
    Nothing the astronaut types is ever sent: no journal text, no questionnaire answers, no notes.
-   The one exception is the emergency still (nabu.crew.msg, kind "incap", field "snapshot"): one small camera picture,
-   sent only when the astronaut does not answer "Are you OK?". See PRIVACY.md.
+   The exceptions are emergencies (nabu.crew.msg, kinds "incap" and "hazard"): one small still of the last position, and a
+   short clip sent separately (NABU_SYNC.sendClip), only when the astronaut does not answer "Are you OK?" after a suspected
+   faint or fall, or when fire, a crash or strong shaking is detected. See PRIVACY.md.
 
    Used by sync.js in the browser and by tools/privacy-test.js in tests. */
 (function (root) {
@@ -74,11 +75,14 @@
   const MAX_STILL = 200000;
   function crewMsg(x) {
     return obj(x, (o) => {
-      const kind = oneOf(o.kind, ["incap", "cancel"]); if (!kind) return null;
-      const m = pick(o, { reason: s(160), why: s(120), where: s(60), from: s(60), module: s(40), t: n, id: s(60), fromId: s(20) });
+      const kind = oneOf(o.kind, ["incap", "cancel", "hazard"]); if (!kind) return null;
+      const m = pick(o, { reason: s(200), why: s(160), where: s(60), from: s(60), module: s(40), t: n, id: s(60), fromId: s(20),
+        event: (v) => oneOf(v, ["faint", "fall", "fire", "crash", "shaking", "impact"]), room: s(40), roomScore: n, confidence: n,
+        signals: (v) => arr(v, s(60), 8), clipId: (v) => (typeof v === "string" && /^[A-Za-z0-9]{6,40}$/.test(v) ? v : null) });
       m.kind = kind;
+      // the still of the last position: only with an alarm (no answer to "Are you OK?", or fire / crash / shaking)
       const still = o.snapshot;
-      if (kind === "incap" && typeof still === "string" && still.startsWith("data:image/jpeg;base64,") && still.length <= MAX_STILL) m.snapshot = still;
+      if ((kind === "incap" || kind === "hazard") && typeof still === "string" && still.startsWith("data:image/jpeg;base64,") && still.length <= MAX_STILL) m.snapshot = still;
       return m;
     });
   }

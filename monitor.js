@@ -664,7 +664,9 @@ function create(opts = {}){
         c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7);
       } catch (e){ return null; }
     }
-    function whereNow(){ try { return root.__nabuWhere || (root.parent && root.parent !== root && root.parent.__nabuWhere) || null; } catch (e){ return root.__nabuWhere || null; } }
+    // the REAL room the astronaut is in, as recognised by the safety watch from the camera (features/safety); never the
+    // room the game is showing. Null when the rooms have not been taught yet.
+    function whereNow(){ try { const S = root.NABU_SAFETY || (root.parent && root.parent !== root && root.parent.NABU_SAFETY); return (S && S.roomNow && S.roomNow()) || null; } catch (e){ return null; } }
     function askOK(r, why){
       r.suspOpen = true; FrameUI.popup(false); root.__nbmLastPrompt = performance.now();
       const atS = Math.round((performance.now() - r.t0) / 1000), phase = r.engine.phase ? r.engine.phase.name : null;

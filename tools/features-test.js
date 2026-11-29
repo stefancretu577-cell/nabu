@@ -24,7 +24,7 @@ export async function run() {
   check("Lab button in the top bar", !!d.querySelector("#hud-lab"));
 
   F.openLab(); await wait(200);
-  check("Lab opens with all modules", !!(await until(() => d.querySelectorAll("#panel-body [data-mod]").length === 7, 4000)), title());
+  check("Lab opens with all modules", !!(await until(() => d.querySelectorAll("#panel-body [data-mod]").length === 8, 4000)), title());
   for (const [name, open] of [["cognition", F.openCognition], ["sleep", F.openSleep], ["crew", F.openCrew], ["body map", F.openBodyMap], ["self-care", F.openCountermeasures]]) {
     open(false); await wait(400); check(`${name} panel renders`, (body()?.textContent || "").length > 80, title());
   }

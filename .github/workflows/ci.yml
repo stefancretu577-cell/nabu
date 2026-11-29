@@ -11,6 +11,7 @@ jobs:
         with: { node-version: 22 }
       - run: node tools/guardian-test.js
       - run: node tools/baseline-test.js
+      - run: node tools/safety-test.js
       - run: node tools/privacy-test.js
       - run: node tools/sync-api-test.js
   browser:
@@ -19,6 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh tools/run-tests.sh
+        env:
+          CHROME: google-chrome
+          CHROME_FLAGS: --no-sandbox
+      - name: Safety watch, live (fake camera and microphone)
+        run: python3 tools/run-live.py safety-live-test.js 240
         env:
           CHROME: google-chrome
           CHROME_FLAGS: --no-sandbox

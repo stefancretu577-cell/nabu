@@ -28,6 +28,7 @@ On a Mars mission the crew is up to 20 minutes from Earth each way, so a reply t
 | **Sleep, light & workload** | Sleep log, sleep debt and regularity, NASA-TLX, advice that combines them, and a circadian light plan after the ISS LED modes that can tint the base. |
 | **Crew** | Anonymous cohesion check-in, crew-level trends (only days with ≥3 answers), and an early warning for falling cohesion, rising tension or subgroups. |
 | **Body map & digital twin** | Simulated Astroskin-style garment through a sensor adapter, a 3D body scan every 14 days, and trends against the pre-flight baseline. |
+| **Safety watch** | Camera, microphone and motion sensor, analysed on the device. A faint or fall (fast drop, then lying, then still) asks "Are you OK?" for 15 s. With no answer, and straight away for fire, a crash or strong shaking, the crew and the psychologist get the photo of the last position, the **real room** (recognised from references the crew takes), what was detected, and a 16 s video with sound, end-to-end encrypted, kept 24 h. |
 | **Self-care** | Breathing, light exposure, structured problem-solving, a CBT thought record and an exercise plan, offered when something drifts. |
 | Future sensors *(concept)* | A clearly labelled, simulated OPM-MEG brain map and MCG plug-in. |
 | Research *(exploratory)* | [`research/scheduler.html`](research/scheduler.html): crew workload and rest scheduling with simulated annealing. |
@@ -118,6 +119,8 @@ Then open http://localhost:8765 (or double-click `start.bat` on Windows). The cr
 | `tools/privacy-test.js` | No journal text, answers or images in the payload; the real `sync.js` sends only ciphertext | Node (filters) + browser (wire) |
 | `tools/baseline-test.js` | Baseline and drift rules | Node or browser |
 | `tools/sync-api-test.js` | Tokens, encryption required, rate limit, expiry | Node |
+| `tools/safety-test.js` | Faint and fall, device motion, camera shake, fire and sound detectors, on simulated sequences (incl. sitting down, bending, lying down slowly) | Node or browser |
+| `tools/safety-live-test.js` | The Safety watch end to end with a fake camera and microphone: alarms, photo, real room, video, console | `python3 tools/run-live.py safety-live-test.js` |
 | `tools/features-test.js` | Every module opens and works, coins are for taking part, and typed text never reaches the console | Browser |
 
 `sh tools/run-tests.sh` runs the browser tests in headless Chrome. CI runs everything on each push (`.github/workflows/ci.yml`).

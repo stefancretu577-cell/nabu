@@ -177,3 +177,38 @@ body[data-light="dark"] .stage { filter: brightness(.55) sepia(.2); }
 .cg-result .cg-glyph.big { width: 48px; height: 48px; }
 .cg-score b { font: 600 40px/1 var(--font-display); } .cg-score span { margin-left: 6px; color: var(--muted); font: 14px var(--font-mono); }
 .cg-result .secondary { min-height: 40px; }
+
+/* ───────── Safety watch (sw-) ───────── */
+.sw { display: grid; gap: 14px; }
+.sw-hero { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--line); background: linear-gradient(160deg, #2b2541, var(--hull-2) 70%); }
+.sw-hero.on { border-color: rgba(111,211,143,.5); background: radial-gradient(120% 140% at 0% 0%, rgba(111,211,143,.14), transparent 55%), linear-gradient(160deg, #2b2541, var(--hull-2) 70%); }
+.sw-hero h3 { font: 600 21px/1.2 var(--font-display); margin: 2px 0 6px; } .sw-hero p { margin: 0; color: var(--muted); font-size: 14px; max-width: 60ch; }
+.sw-hero.on .cg-kicker { color: var(--good); }
+@media (max-width: 700px) { .sw-hero { grid-template-columns: 1fr; } }
+.sw-live { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.sw-tile { display: grid; gap: 2px; padding: 9px 12px; border-radius: 10px; background: var(--night); border: 1px solid var(--line); min-width: 0; }
+.sw-tile span { font-size: 12px; color: var(--muted); } .sw-tile b { font: 500 14px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-tile.lv1 { border-color: rgba(242,193,78,.55); } .sw-tile.lv1 b { color: #f7dc95; } .sw-tile.lv2 { border-color: rgba(232,121,138,.7); } .sw-tile.lv2 b { color: #f6a3ae; }
+.sw-teach { display: flex; gap: 8px; flex-wrap: wrap; }
+.sw-teach input { flex: 1; min-width: 180px; background: var(--night); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: 14px var(--font-body); }
+.sw-roomlist { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw-room { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--night); border: 1px solid var(--line); font-size: 13px; }
+.sw-room small { color: var(--muted); } .sw-room button { width: 22px; height: 22px; padding: 0; border-radius: 50%; background: var(--hull-2); border: 1px solid var(--line); color: var(--muted); }
+.sw-what { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.sw-what div { display: grid; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--hull-2); border: 1px solid var(--line); }
+.sw-what b { font: 600 14px var(--font-display); } .sw-what span { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.sw-sim { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* the full-screen question */
+.sw-ask { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 20px; background: rgba(12,6,10,.82); backdrop-filter: blur(6px); animation: swIn .2s ease both; }
+@keyframes swIn { from { opacity: 0; } }
+.sw-card { width: min(460px, 100%); display: grid; justify-items: center; gap: 12px; text-align: center; padding: 28px 26px 24px; border-radius: 24px;
+  background: #1d1a2a; border: 2px solid #f07a8a; box-shadow: 0 0 0 8px rgba(240,122,138,.15), 0 30px 80px rgba(0,0,0,.6); color: #ece6f6; }
+.sw-card h2 { margin: 0; font: 600 28px/1.15 var(--font-display, system-ui); }
+.sw-card p { margin: 0; color: #d3cbe3; font-size: 16px; line-height: 1.45; }
+.sw-ok { min-width: 220px; min-height: 56px; font-size: 18px; border-radius: 14px; margin-top: 6px; }
+.sw-ring { position: relative; width: 84px; height: 84px; }
+.sw-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); } .sw-ring circle { fill: none; stroke-width: 4; }
+.sw-ring .tr { stroke: #3a3350; } .sw-ring .pr { stroke: #f07a8a; stroke-dasharray: 119.4; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.sw-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 600 28px var(--font-display, system-ui); }
+@media (prefers-reduced-motion: reduce) { .sw-ask { animation: none; } .sw-ring .pr { transition: none; } }

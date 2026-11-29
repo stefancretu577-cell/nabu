@@ -10,6 +10,8 @@ import { quantumSensor } from "./quantum.js";
 import { openBodyMap, ensureData, twinSummary } from "./bodymap.js";
 import { openCountermeasures, triggers } from "./countermeasures.js";
 import { startPitch } from "./pitch.js";
+import { openSafety } from "./safety/panel.js";
+import * as safety from "./safety/watch.js";
 
 const app = window.NABU_APP;
 const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "features/features.css"; document.head.append(css);
@@ -44,6 +46,7 @@ const MODS = () => [
   ["sleep", "🌙", L("Sleep, light & workload"), L("Sleep log, circadian light plan, workload-aware advice"), () => openSleep(true)],
   ["crew", "👥", L("Crew check-in"), L("Anonymous cohesion trend and conflict early warning"), () => openCrew(true)],
   ["body", "🫀", L("Body map & digital twin"), L("Smart-garment feed, 3D scans, trends"), () => openBodyMap(true)],
+  ["safety", "🛡", L("Safety watch"), L("Faint and fall alarm, fire, crashes, shaking, real room"), () => openSafety(true)],
   ["cm", "✦", L("Self-care options"), L("Breathing, light, problem-solving, thought record, exercise"), () => openCountermeasures(true)],
   ["research", "⚛", L("Research: crew schedule optimizer"), L("Exploratory, quantum-inspired annealing · opens a page"), () => window.open("research/scheduler.html", "_blank", "noopener")],
   ["pitch", "▶", L("Pitch mode · 3 minutes"), L("A guided tour: astronaut, psychologist, privacy"), () => { app.close(); startPitch(); }],
@@ -74,7 +77,7 @@ if (hud && !document.getElementById("hud-lab")) {
   btn.innerHTML = `<span aria-hidden="true">✦</span> ${L("Lab")}`; btn.onclick = openLab; hud.before(btn);
 }
 
-window.NABU_FEATURES = { openLab, openCognition, openSleep, openCrew, openBodyMap, openCountermeasures, startPitch, applyLight, sensors, summaries };
+window.NABU_FEATURES = { openSafety, openLab, openCognition, openSleep, openCrew, openBodyMap, openCountermeasures, startPitch, applyLight, sensors, summaries };
 summaries(); applyLight();
 window.addEventListener("nabu:day", () => { summaries(); setTimeout(nudge, 2500); });
 setTimeout(nudge, 8000);
@@ -84,3 +87,5 @@ setInterval(summaries, 60000);
 if ("serviceWorker" in navigator && location.protocol !== "file:" && !location.pathname.includes("/tools/")) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 if (new URLSearchParams(location.search).has("pitch")) setTimeout(startPitch, 1500);
+// the safety watch comes back on by itself if it was on last time (the browser remembers the camera permission)
+if (safety.wasOn()) setTimeout(() => safety.start({ mic: true }).catch(() => {}), 3000);

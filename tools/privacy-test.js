@@ -49,6 +49,8 @@ const variants = {
   cancelWithImage: { kind: "cancel", reason: "Answered after the alert", t: 10, id: "e2", snapshot: JPEG },
   incapWithPng: { kind: "incap", reason: "No answer", t: 11, id: "e3", snapshot: PNG },
   unknownKind: { kind: "chat", text: "TYPED-SECRET", snapshot: JPEG },
+  hazard: { kind: "hazard", event: "fire", room: "Bedroom", signals: ["flickering flame colours for 3 s"], snapshot: JPEG, clipId: "abc123v", t: 12, id: "e4", video: "data:video/webm;base64,GkXfo", journal: "JOURNAL-SECRET" },
+  badEvent: { kind: "hazard", event: "TYPED-SECRET", clipId: "../../etc", t: 13, id: "e5" },
 };
 
 // JSON of a payload with the one allowed image taken out (so the image check can look at everything else)
@@ -83,6 +85,11 @@ export async function run() {
   check("no still on a cancel message", !("snapshot" in F.crewMsg(variants.cancelWithImage)));
   check("only JPEG stills are accepted", !("snapshot" in F.crewMsg(variants.incapWithPng)));
   check("unknown message kinds are dropped", F.crewMsg(variants.unknownKind) === null);
+  const hz = F.crewMsg(variants.hazard);
+  check("a hazard alarm keeps its still, room, event and clip id", hz.snapshot === JPEG && hz.room === "Bedroom" && hz.event === "fire" && hz.clipId === "abc123v");
+  check("no video or other fields inside the alarm message (the clip travels on its own, encrypted)", !("video" in hz) && !("journal" in hz));
+  const be = F.crewMsg(variants.badEvent);
+  check("unknown events and malformed clip ids are dropped", !("event" in be) && !("clipId" in be));
   check("replies keep only the button pressed", JSON.stringify(sent["nabu.inbox.replies"]) === JSON.stringify([{ id: "m1", reply: "accepted", at: 3 }, { id: "m3", reply: "read" }]), JSON.stringify(sent["nabu.inbox.replies"]));
   const S = sent["nabu.en.v2"];
   check("numbers the console needs are still there", S.day === 12 && S.pvt.length === 2 && S.psy[0].kss === 6 && S.psy[0].index === 72 && S.mood[0].stress === 4 && S.bgFatigue[0].perclos === 7 && S.guard.sent[0].level === 2 && S.psy[0].baseline.z === 0.4);

@@ -40,6 +40,7 @@ header > * { white-space: nowrap; }
 .switch:hover, .freeze:hover { background: var(--s2); color: var(--fg); }
 .freeze i { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); } .freeze.paused i { background: var(--amber); }
 .linkbox { height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 8px; border: 1px solid var(--bd2); background: var(--s1); font-size: 12px; color: var(--fg2); }
+.inc-vid { margin: 6px 0; font-size: 12px; color: var(--mut); } .inc-vid video { width: 100%; max-width: 360px; border-radius: 8px; border: 1px solid var(--bd2); background: #000; display: block; }
 .linkbox input::placeholder { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--mut); }
 .linkbox input:focus { width: 220px; text-transform: none; letter-spacing: 0; text-align: left; }
 .linkbox input { transition: width .2s; width: 96px; height: 24px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--fg); font: 700 13px ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
@@ -550,33 +551,47 @@ const INC_KEY = "bhc.incidents", INC_MS = 24 * 3600 * 1000;
 const incidents = () => read(INC_KEY, []).filter((x) => Date.now() - x.t < INC_MS);
 function keepIncident(msg) {
   const list = incidents(); if (list.some((x) => x.id === msg.id)) return;
-  list.unshift({ id: msg.id, t: msg.t, from: msg.from, where: msg.where || null, why: msg.why || msg.reason || "", snapshot: msg.snapshot || null, answered: false });
+  list.unshift({ id: msg.id, t: msg.t, from: msg.from, where: msg.where || null, why: msg.why || msg.reason || "", snapshot: msg.snapshot || null, answered: false,
+    kind: msg.kind, event: msg.event || null, room: msg.room || null, clipId: msg.clipId || null, confidence: msg.confidence ?? null });
   try { write(INC_KEY, list.slice(0, 10)); } catch { write(INC_KEY, list.slice(0, 3)); }
   drawIncidents();
 }
+let incSig = "";
 function drawIncidents() {
   const list = incidents(); write(INC_KEY, list);
   const box = $("#inc-box"); if (!box) return; box.hidden = !list.length;
+  // redraw only when something changed, so a video that is playing is not interrupted
+  const sig = list.map((x) => x.id + (x.answered ? 1 : 0)).join(",") + "|" + Math.floor(Date.now() / INC_MS);
+  if (sig === incSig && $("#incidents").childElementCount === list.length) return; incSig = sig;
   $("#incidents").innerHTML = list.map((x) => `<div class="inc ${x.answered ? "ok" : ""}">
       ${x.snapshot ? `<button class="inc-img" data-inc="${esc(x.id)}" title="Open the still"><img src="${x.snapshot}" alt="Camera still at the moment of the alert"></button>` : `<div class="inc-img none">No camera picture<br><small>the camera was off</small></div>`}
-      <div class="inc-tx"><b>${esc(x.where || "Room unknown")}</b><span>${esc(x.from || "Commander")} · ${hhmm(x.t)} · ${new Date(x.t).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+      <div class="inc-tx"><b>${esc(EVT[x.event] || (x.kind === "hazard" ? "Hazard" : "No answer"))} · ${esc(x.where || "Room unknown")}</b><span>${esc(x.from || "Commander")} · ${hhmm(x.t)} · ${new Date(x.t).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
         <small>${esc(x.why)}</small><em>${x.answered ? "Answered afterwards" : "No answer"} · auto-deleted ${new Date(x.t + INC_MS).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</em>
+        ${x.clipId ? `<div class="inc-vid" data-clip="${esc(x.clipId)}">Video arriving…</div>` : ""}
         <button class="btn sm" data-incdel="${esc(x.id)}">Delete now</button></div></div>`).join("");
+  window.NABU_CLIPS && NABU_CLIPS.fill($("#incidents"));
   document.querySelectorAll("[data-inc]").forEach((b) => (b.onclick = () => { const x = incidents().find((y) => y.id === b.dataset.inc); if (!x) return;
     const m = document.createElement("div"); m.className = "inc-modal"; m.innerHTML = `<figure><img src="${x.snapshot}" alt=""><figcaption><b>${esc(x.where || "Room unknown")}</b> · ${hhmm(x.t)} · ${esc(x.why)}</figcaption></figure>`;
     m.onclick = () => m.remove(); document.body.append(m); }));
   document.querySelectorAll("[data-incdel]").forEach((b) => (b.onclick = () => { write(INC_KEY, incidents().filter((y) => y.id !== b.dataset.incdel)); drawIncidents(); }));
 }
+const EVT = { faint: "Possible faint", fall: "Fall", fire: "Fire", crash: "Crash", shaking: "Strong shaking", impact: "Hard impact" };
 function sos(msg) {
+  if (msg && msg.kind === "clip") { drawIncidents(); return; }                       // the video of an alarm has arrived
+  if (msg && msg.kind === "hazard") { keepIncident(msg); if (Date.now() - msg.t > 600000) return;
+    $("#sos").innerHTML = `${msg.snapshot ? `<img class="sos-img" src="${msg.snapshot}" alt="Camera picture at the moment of the alarm">` : ""}<b>${esc(EVT[msg.event] || "Hazard")} detected${msg.room ? ` in ${esc(msg.room)}` : ""}</b><p>${esc(msg.why || "")} · ${hhmm(msg.t)} · video below in Emergencies</p><div class="row"><button class="btn pri" id="sos-ack">Acknowledge · alert the crew</button></div>`;
+    $("#sos").classList.add("on"); $("#sos-ack").onclick = () => { $("#sos").classList.remove("on"); toast("The crew has been alerted."); };
+    try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => o.stop(), 700); } catch {}
+    return; }
   if (msg && msg.kind === "cancel") { const l = incidents(); l.forEach((x) => { if (Date.now() - x.t < 600000) x.answered = true; }); write(INC_KEY, l); drawIncidents(); }
   if (msg && msg.kind === "incap") keepIncident(msg);
   if (!msg || msg.kind !== "incap" || Date.now() - msg.t > 600000) { $("#sos").classList.remove("on"); return; }
-  $("#sos").innerHTML = `${msg.snapshot ? `<img class="sos-img" src="${msg.snapshot}" alt="Camera still at the moment of the alert">` : ""}<b>${esc(msg.from || "Commander")} is not answering “Are you OK?”</b><p>${msg.where ? `Last seen in <b>${esc(msg.where)}</b> · ` : ""}No answer within 15 seconds · ${hhmm(msg.t)}</p><div class="row"><button class="btn pri" id="sos-ack">Acknowledge · alert the medical officer</button></div>`;
+  $("#sos").innerHTML = `${msg.snapshot ? `<img class="sos-img" src="${msg.snapshot}" alt="Camera still at the moment of the alert">` : ""}<b>${esc(msg.from || "Commander")} is not answering “Are you OK?”${msg.event ? ` · ${esc(EVT[msg.event] || msg.event)}` : ""}</b><p>${msg.where ? `In <b>${esc(msg.where)}</b> · ` : ""}${msg.why ? esc(msg.why) + " · " : ""}No answer within 15 seconds · ${hhmm(msg.t)}${msg.clipId ? " · video below in Emergencies" : ""}</p><div class="row"><button class="btn pri" id="sos-ack">Acknowledge · alert the medical officer</button></div>`;
   $("#sos").classList.add("on"); $("#sos-ack").onclick = () => { $("#sos").classList.remove("on"); toast("Ana (medical officer) has been alerted."); };
   try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 740; g.gain.value = 0.08; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => o.stop(), 500); } catch {}
 }
 render(); drawIncidents(); setInterval(drawIncidents, 60000);
-const lastSos = read("nabu.crew.msg", null); if (lastSos && lastSos.kind === "incap" && Date.now() - lastSos.t < 60000) sos(lastSos);
+const lastSos = read("nabu.crew.msg", null); if (lastSos && (lastSos.kind === "incap" || lastSos.kind === "hazard") && Date.now() - lastSos.t < 60000) sos(lastSos);
 let soonT = null; const soon = () => { clearTimeout(soonT); soonT = setTimeout(render, 120); };
 window.addEventListener("storage", (e) => { if (e.key === "nabu.live") liveUpdate(); else if (["nabu.en.v2", "nabu.inbox", "nabu.inbox.replies"].includes(e.key)) soon(); if (e.key === "nabu.crew.msg") sos(read("nabu.crew.msg", null)); });
 try { new BroadcastChannel("nabu-link").onmessage = (e) => { const d = e.data || {}; if (d.type === "hb") liveUpdate(d.hb); if (d.type === "act") soon(); }; } catch {}

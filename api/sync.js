@@ -17,6 +17,7 @@ const IDLE_TTL = 60 * 60 * 24 * 7;       // seconds a room lives after its last 
 const MAX_AGE = 1000 * 60 * 60 * 24 * 30; // ms a room may exist at all
 const LIMIT_IP = 300, LIMIT_ROOM = 400;   // requests per minute (two tabs polling every 1.5 s use about 80)
 const MAX_BODY = 400000;
+const MAX_CLIP = 1400000, CLIP_TTL = 60 * 60 * 24;   // an emergency clip: ~16 s at low resolution, encrypted, kept 24 h
 const ID = /^[A-Za-z0-9_-]{22}$/;         // 16 bytes in base64url
 
 const mem = (globalThis.__nabuRooms ||= new Map());
@@ -63,6 +64,25 @@ module.exports = async (req, res) => {
     let meta = await load(metaKey);
     if (meta && Date.now() - meta.created > MAX_AGE) return res.status(410).json({ error: "room expired" });
     if (meta && !same(Buffer.from(meta.th, "hex"), sha(token))) return res.status(403).json({ error: "wrong token" });
+
+    // emergency clips: one encrypted video per alarm, posted by the astronaut's side, read by the console, kept 24 h
+    const clip = String(req.query.clip || "");
+    if (clip) {
+      if (!/^[A-Za-z0-9]{6,40}$/.test(clip)) return res.status(400).json({ error: "bad clip id" });
+      const ck = `nabu:${room}:clip:${clip}`;
+      if (req.method === "POST") {
+        if (side !== "a") return res.status(403).json({ error: "only the astronaut side sends clips" });
+        const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+        const enc = body.enc;
+        if (!enc || typeof enc.iv !== "string" || typeof enc.ct !== "string" || enc.iv.length > 32) return res.status(400).json({ error: "encrypted clip required" });
+        if (enc.ct.length > MAX_CLIP) return res.status(413).json({ error: "clip too large" });
+        if (!meta) { meta = { th: sha(token).toString("hex"), created: Date.now() }; await store(metaKey, meta); }
+        await store(ck, { at: Date.now(), type: String(body.type || "video/webm").slice(0, 40), enc: { iv: enc.iv, ct: enc.ct } }, CLIP_TTL);
+        return res.status(200).json({ ok: true });
+      }
+      const c = await load(ck);
+      return c ? res.status(200).json(c) : res.status(404).json({ error: "no clip" });
+    }
 
     if (req.method === "POST") {
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
