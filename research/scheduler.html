@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nabu research · crew workload and rest scheduler (exploratory)</title>
+<style>
+  :root { --bg:#15131f; --s1:#1f1c2c; --s2:#2a2639; --bd:#3a3550; --fg:#efe9f7; --mut:#a59cb8; --teal:#3fc7b5; --amber:#f2c14e; --rose:#e8798a; --violet:#b48cff; }
+  * { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 18px 60px; display: grid; gap: 16px; }
+  h1 { font: 600 24px "Chakra Petch", system-ui; margin: 0; } h2 { font: 600 16px "Chakra Petch", system-ui; margin: 0 0 8px; }
+  .tag { display: inline-block; font: 700 11px ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; background: var(--violet); color: #120f1c; padding: 3px 8px; border-radius: 4px; }
+  .box { background: var(--s1); border: 1px solid var(--bd); border-radius: 12px; padding: 14px 16px; }
+  .muted { color: var(--mut); } .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button { font: 600 13px system-ui; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--bd); background: var(--s2); color: var(--fg); cursor: pointer; } button.pri { background: var(--teal); border-color: var(--teal); color: #062420; }
+  label { font-size: 13px; color: var(--mut); } input[type=range] { accent-color: var(--teal); vertical-align: middle; }
+  table { border-collapse: collapse; width: 100%; font: 11px ui-monospace, monospace; } th, td { border: 1px solid var(--bd); padding: 0; text-align: center; height: 22px; }
+  th { color: var(--mut); font-weight: 500; padding: 2px 4px; } td.n { text-align: left; padding: 0 6px; color: var(--fg); white-space: nowrap; }
+  .c-sleep { background: #2b2a4a; } .c-eva { background: #c2524f; } .c-sci { background: #3b78b8; } .c-mnt { background: #7a6a3a; } .c-ex { background: #2f8f62; } .c-rest { background: #3a3550; } .c-meal { background: #6a4a8a; } .c-free { background: #1f1c2c; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; font-size: 12px; } .legend i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+  .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; } .kpi div { background: var(--s2); border: 1px solid var(--bd); border-radius: 8px; padding: 8px 10px; } .kpi b { font: 600 18px ui-monospace, monospace; display: block; }
+  canvas { width: 100%; height: 120px; background: var(--s2); border-radius: 8px; border: 1px solid var(--bd); }
+  .wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row"><span class="tag">Exploratory research · not a clinical feature</span><a href="../index.html" style="color:var(--teal);margin-left:auto">← Back to Nabu</a></div>
+  <h1>Crew workload and rest scheduler</h1>
+  <p class="muted">An exploratory look at how a crew's week could be planned around sleep, rest and fair workload. It uses <b>simulated annealing</b>, a classical optimisation method that shares its idea with quantum annealing: start “hot”, accept some worse plans so the search doesn't get stuck, then cool down. The same cost function could be written as a QUBO and run on a quantum annealer. That is a research question, and nothing here needs or claims quantum hardware. It is not used by the health features and is not medical advice.</p>
+
+  <div class="box">
+    <h2>Mission week</h2>
+    <div class="row">
+      <label>EVAs this week <input type="range" id="eva" min="0" max="6" value="3"> <b id="eva-v">3</b></label>
+      <label>Science blocks per person <input type="range" id="sci" min="4" max="20" value="12"> <b id="sci-v">12</b></label>
+      <label>Maintenance blocks (crew total) <input type="range" id="mnt" min="0" max="24" value="10"> <b id="mnt-v">10</b></label>
+      <label><input type="checkbox" id="tired" checked> Crew member 3 is fatigued (Nabu drift flag)</label>
+    </div>
+    <div class="row" style="margin-top:10px"><button id="greedy">Simple first-fit plan</button><button class="pri" id="anneal">Optimise (annealing)</button><span class="muted small" id="status"></span></div>
+  </div>
+
+  <div class="box"><h2>Cost while optimising</h2><canvas id="curve" width="1000" height="120"></canvas>
+    <p class="muted" style="font-size:12px">Each penalty is a rule from the sleep, workload and team literature. A missed sleep window, &gt;10 h of work, an EVA with no rest after it, no daily exercise, an EVA without a buddy, unfair workload, and heavy tasks for a fatigued crew member all add cost.</p></div>
+  <div class="box kpi" id="kpi"></div>
+  <div class="box"><h2>Plan (2-hour blocks, 7 days)</h2><div class="legend" id="legend"></div><div class="wrap" id="grid"></div></div>
+</main>
+<script>
+// ── model: 4 crew × 7 days × 12 two-hour blocks (00–02 … 22–24) ──
+const CREW = ["Commander", "Engineer", "Scientist", "Medic"], DAYS = 7, B = 12;
+const T = { sleep: "sleep", eva: "eva", sci: "sci", mnt: "mnt", ex: "ex", rest: "rest", meal: "meal", free: "free" };
+const NAMES = { sleep: "Sleep", eva: "EVA", sci: "Science", mnt: "Maintenance", ex: "Exercise", rest: "Rest", meal: "Meal", free: "Free" };
+const WORK = new Set(["eva", "sci", "mnt"]);
+const $ = (s) => document.querySelector(s);
+let curve = [];
+
+function blank() {
+  // fixed: sleep 22–06 (blocks 11, 0, 1, 2), meals at 06–08 and 18–20 (blocks 3 and 9); the rest is free to plan
+  return CREW.map(() => Array.from({ length: DAYS }, () => Array.from({ length: B }, (_, b) => (b === 11 || b <= 2 ? "sleep" : b === 3 || b === 9 ? "meal" : "free"))));
+}
+const movable = (p) => p !== "sleep" && p !== "meal";
+function demand() { return { eva: +$("#eva").value, sci: +$("#sci").value, mnt: +$("#mnt").value, tired: $("#tired").checked ? 2 : -1 }; }
+
+// the plan's cost (lower is better)
+function cost(P, D) {
+  let c = 0; const work = CREW.map(() => 0), parts = { sleep: 0, long: 0, eva: 0, ex: 0, buddy: 0, fair: 0, fatigue: 0, demand: 0 };
+  const count = { eva: 0, mnt: 0, sci: CREW.map(() => 0) };
+  for (let i = 0; i < CREW.length; i++) for (let d = 0; d < DAYS; d++) {
+    const day = P[i][d]; let w = 0, ex = 0;
+    for (let b = 0; b < B; b++) {
+      const t = day[b]; if (WORK.has(t)) w++; if (t === "ex") ex++;
+      if (t === "eva") { count.eva += 1 / 2; const next = day[b + 1]; if (next === "eva" || next === "sci" || next === "mnt") parts.eva += 6; }   // rest after an EVA
+      if (t === "mnt") count.mnt++; if (t === "sci") count.sci[i]++;
+      if (b >= 10 && WORK.has(t)) parts.sleep += 4;                                              // work in the 2 h before sleep (pre-sleep wind-down)
+      if (t === "eva" && i === D.tired) parts.fatigue += 15; if (WORK.has(t) && i === D.tired && b === 4) parts.fatigue += 2;
+    }
+    if (w > 5) parts.long += (w - 5) * 10;                                                        // more than 10 h of work in a day
+    if (ex < 1) parts.ex += 8;                                                                    // the daily exercise countermeasure
+    work[i] += w;
+  }
+  // EVAs need a buddy: in every block, the number of people on EVA must be 0 or 2
+  for (let d = 0; d < DAYS; d++) for (let b = 0; b < B; b++) { const n = CREW.filter((_, i) => P[i][d][b] === "eva").length; if (n === 1 || n > 2) parts.buddy += 12; }
+  parts.demand += Math.abs(count.eva - D.eva) * 14 + Math.abs(count.mnt - D.mnt) * 3 + count.sci.reduce((s, x) => s + Math.abs(x - D.sci) * 2, 0);
+  const avgW = work.reduce((a, b) => a + b, 0) / CREW.length; parts.fair = work.reduce((s, x) => s + (x - avgW) ** 2, 0) * 0.6;
+  for (const k in parts) c += parts[k];
+  return { c, parts, work, count };
+}
+function greedy(D) {
+  const P = blank();
+  for (let i = 0; i < CREW.length; i++) for (let d = 0; d < DAYS; d++) P[i][d][4] = "ex";
+  let e = D.eva; for (let d = 0; d < DAYS && e > 0; d++, e--) { P[0][d][5] = P[1][d][5] = "eva"; }     // always the same two people
+  const fill = (t, n, who) => { for (let d = 0; d < DAYS && n > 0; d++) for (let b = 5; b < 11 && n > 0; b++) if (P[who][d][b] === "free") { P[who][d][b] = t; n--; } };
+  for (let i = 0; i < CREW.length; i++) fill("sci", D.sci, i);
+  fill("mnt", D.mnt, 0);
+  return P;
+}
+// simulated annealing over single-block changes and swaps
+async function anneal(D) {
+  let P = greedy(D), cur = cost(P, D).c, best = JSON.parse(JSON.stringify(P)), bestC = cur; curve = [];
+  const steps = 60000, T0 = 30, choices = ["eva", "sci", "mnt", "ex", "rest", "free"];
+  for (let s = 0; s < steps; s++) {
+    const temp = T0 * Math.pow(0.0005, s / steps);
+    const i = Math.floor(Math.random() * 4), d = Math.floor(Math.random() * DAYS), b = Math.floor(Math.random() * B);
+    if (!movable(P[i][d][b])) continue;
+    const old = P[i][d][b]; let undo;
+    if (Math.random() < 0.5) { P[i][d][b] = choices[Math.floor(Math.random() * choices.length)]; undo = () => (P[i][d][b] = old); }
+    else { const j = Math.floor(Math.random() * 4); if (!movable(P[j][d][b])) continue; const o2 = P[j][d][b]; P[i][d][b] = o2; P[j][d][b] = old; undo = () => { P[i][d][b] = old; P[j][d][b] = o2; }; }
+    const nc = cost(P, D).c;
+    if (nc <= cur || Math.random() < Math.exp((cur - nc) / temp)) { cur = nc; if (cur < bestC) { bestC = cur; best = JSON.parse(JSON.stringify(P)); } } else undo();
+    if (s % 600 === 0) { curve.push(cur); drawCurve(); $("#status").textContent = `step ${s.toLocaleString()} · cost ${Math.round(cur)} · best ${Math.round(bestC)}`; await new Promise((r) => setTimeout(r)); }
+  }
+  return best;
+}
+function drawCurve() {
+  const cv = $("#curve"), g = cv.getContext("2d"), w = cv.width, h = cv.height; g.clearRect(0, 0, w, h);
+  if (curve.length < 2) return; const hi = Math.max(...curve), lo = Math.min(...curve);
+  g.strokeStyle = "#3fc7b5"; g.lineWidth = 2; g.beginPath();
+  curve.forEach((v, k) => { const x = (k / (curve.length - 1)) * w, y = h - 8 - ((v - lo) / (hi - lo || 1)) * (h - 16); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+}
+function show(P, label) {
+  const D = demand(), r = cost(P, D), p = r.parts;
+  $("#kpi").innerHTML = `<div><b>${Math.round(r.c)}</b>${label} · total cost</div><div><b>${Math.round(p.buddy / 12)}</b>EVA blocks without a buddy</div><div><b>${Math.round(p.eva / 6)}</b>EVAs with no rest after</div>
+    <div><b>${Math.round(p.ex / 8)}</b>person-days without exercise</div><div><b>${Math.round(p.long / 10)}</b>blocks over 10 h of work</div><div><b>${r.work.map((w) => w * 2 + "h").join(" / ")}</b>work per person this week</div>
+    <div><b>${Math.round(p.fatigue)}</b>heavy-task cost for the fatigued member</div>`;
+  let h = `<table><thead><tr><th></th>${Array.from({ length: DAYS }, (_, d) => `<th colspan="${B}">Day ${d + 1}</th>`).join("")}</tr></thead><tbody>`;
+  CREW.forEach((n, i) => { h += `<tr><td class="n">${n}${i === D.tired ? " ⚠" : ""}</td>${P[i].map((day) => day.map((t, b) => `<td class="c-${t}" title="${NAMES[t]} · ${String(b * 2).padStart(2, "0")}:00"></td>`).join("")).join("")}</tr>`; });
+  $("#grid").innerHTML = h + "</tbody></table>";
+}
+$("#legend").innerHTML = Object.entries(NAMES).map(([k, n]) => `<span><i class="c-${k}"></i>${n}</span>`).join("");
+["eva", "sci", "mnt"].forEach((k) => ($("#" + k).oninput = () => ($("#" + k + "-v").textContent = $("#" + k).value)));
+$("#greedy").onclick = () => { curve = []; drawCurve(); show(greedy(demand()), "First-fit"); $("#status").textContent = ""; };
+$("#anneal").onclick = async (e) => { e.target.disabled = true; const P = await anneal(demand()); show(P, "Annealed"); e.target.disabled = false; };
+show(greedy(demand()), "First-fit");
+if (location.hash === "#auto") $("#anneal").click();   // open with #auto to optimise straight away (demo)
+</script>
+</body>
+</html>
