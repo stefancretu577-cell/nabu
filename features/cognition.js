@@ -246,7 +246,7 @@ export function todaysSet(day) { const k = (day * 3) % TASKS.length; return [0, 
 
 /* ───────── panels ───────── */
 export function openCognition(push) {
-  const app = A(); (push ? app.sub : app.openPanel)(L("Cognition"), renderHub, { wide: true });
+  const app = A(); (push ? app.sub : app.openPanel)(L("Brain check"), renderHub, { wide: true });
 }
 // one small drawing per task, made from what you actually do in it
 const GLYPH = {
@@ -262,10 +262,32 @@ const GLYPH = {
   tapping: `<circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="9"/><circle cx="24" cy="24" r="3" class="f"/>`,
 };
 const glyph = (id, cls = "") => `<svg class="cg-glyph ${cls}" viewBox="0 0 48 48" aria-hidden="true">${GLYPH[id] || ""}</svg>`;
-// status in words, with a coloured dot
+// plain words for every game: what you do, how to play, the controls, how long
+export const PLAIN = {
+  pvt: { name: "Catch the meteor", trains: "reaction speed", play: "Tap as soon as the meteor appears.", time: "1 min" },
+  memory: { name: "Fix the panel", trains: "memory", play: "Repeat the order the panels light up.", time: "1–2 min" },
+  nback: { trains: "working memory", play: "Press when a symbol matches the one from 2 steps before.", time: "1 min", rounds: "22 symbols",
+    steps: ["Symbols appear one at a time.", "If the symbol is the same as the one two steps back, press.", "Otherwise do nothing and wait."], keys: [["Space", "or tap the button: it matches"]] },
+  attention: { trains: "focus", play: "Say which way the middle arrow points.", time: "1 min", rounds: "24 rounds",
+    steps: ["A row of five arrows appears.", "Look only at the arrow in the middle.", "Answer its direction, fast and correctly."], keys: [["←", "left"], ["→", "right"]] },
+  spatial: { trains: "spatial thinking", play: "Same ship turned, or its mirror image?", time: "1 min", rounds: "12 rounds",
+    steps: ["You see two ships side by side.", "The right one is turned around.", "Decide: is it the same ship, or a mirror image of it?"], keys: [["S", "same"], ["M", "mirror"]] },
+  risk: { trains: "risk decisions", play: "Pump for points, store them before the tank bursts.", time: "1–2 min", rounds: "10 tanks",
+    steps: ["Each pump adds 1 point to the tank.", "Press Store to keep the points.", "If the tank bursts first, its points are lost. There is no right answer."], keys: [["P", "pump"], ["Enter", "store"]] },
+  emotion: { trains: "reading emotions", play: "Say what each face is feeling.", time: "1 min", rounds: "12 faces",
+    steps: ["A face appears.", "Pick the emotion that fits it best."], keys: [["1–4", "or tap an answer"]] },
+  reasoning: { trains: "logic", play: "Find the rule and pick the tile that comes next.", time: "1–2 min", rounds: "10 puzzles",
+    steps: ["Four tiles follow a rule: the dots, the line or both change.", "Work out the rule.", "Pick the fifth tile."], keys: [["1–4", "or tap a tile"]] },
+  tracking: { trains: "steady hands", play: "Keep your finger on the moving light.", time: "20 s",
+    steps: ["Press and hold on the screen.", "Follow the light as closely as you can for 20 seconds."], keys: [["Mouse", "or finger"]] },
+  tapping: { trains: "precise taps", play: "Tap each target as fast as you can.", time: "30 s", rounds: "16 targets",
+    steps: ["A target appears somewhere on the screen.", "Tap it. The next one appears straight away."], keys: [["Mouse", "or finger"]] },
+};
+// how you're doing, in plain words, with a coloured dot
 function status(d) {
-  if (!d.ready) return `<span class="cg-st cg-nb">${L(`Baseline: ${d.need} more`)}</span>`;
-  return `<span class="cg-st lv${d.level}"><i></i>${[L("Steady"), L("Watch"), L("Drifting")][d.level]}</span>`;
+  if (!d.ready) return `<span class="cg-st cg-nb">${d.need >= 3 && !d.series.length ? L("New") : L(`Play ${d.need} more to see your normal`)}</span>`;
+  const words = d.dir === 0 ? [L("Normal for you"), L("A bit different from usual"), L("Different from your usual lately")] : [L("Normal for you"), L("A bit below your usual"), L("Below your usual lately")];
+  return `<span class="cg-st lv${d.level}"><i></i>${words[d.level]}</span>`;
 }
 const lvTag = status;
 export function sparkSVG(series, base, dir, w = 120, h = 30) {
@@ -277,51 +299,61 @@ export function sparkSVG(series, base, dir, w = 120, h = 30) {
 }
 function renderHub(b) {
   const app = A(), S = app.S, set = todaysSet(S.day), dr = cogDrift(S), got = S.daily.got;
-  const doneN = set.filter((x) => got["cog_" + x.id]).length, R = 22, C = 2 * Math.PI * R;
-  const tile = (t) => { const d = dr.find((x) => x.id === t.id), done = got["cog_" + t.id];
-    return `<button class="cg-tile ${done ? "done" : ""}" data-task="${t.id}">
-      ${glyph(t.id, "big")}
-      <span class="cg-name">${esc(L(...t.name))}</span>
-      <span class="cg-skill">${esc(L(...t.dom))}</span>
-      <span class="cg-foot">${status(d)}<em>${done ? `<b class="cg-check">✓</b> ${L("Done")}` : `+${COG_COIN} <i class="cg-coin"></i>`}</em></span></button>`; };
-  const row = (d) => { const task = taskById(d.id), last = d.series[d.series.length - 1];
-    return `<button class="cg-row" data-${task ? "task" : "tests"}="${d.id}">
-      ${glyph(d.id)}
-      <span class="cg-rn"><b>${esc(task ? L(...task.name) : L(...d.name))}</b><small>${esc(task ? L(...task.dom) : L("In Cognitive tests"))}</small></span>
-      <span class="cg-rs">${sparkSVG(d.series.slice(-14), d.base, d.dir, 120, 28)}</span>
-      ${status(d)}
-      <span class="cg-rv">${last ? `${r1(last.v)}<small> ${esc(d.unit)}</small>` : "–"}</span>
-      <span class="cg-chev" aria-hidden="true">›</span></button>`; };
+  const left = set.filter((x) => !got["cog_" + x.id]), doneN = 3 - left.length;
+  const card = (id) => { const P = PLAIN[id], task = taskById(id), done = task ? got["cog_" + id] : got[id];
+    return `<button class="cg-card ${done ? "done" : ""}" data-play="${id}">${glyph(id)}
+      <span class="cg-cn"><b>${esc(task ? L(...task.name) : P.name)}</b><span>${esc(P.play)}</span></span>
+      <span class="cg-cm">${esc(P.time)}<em>${done ? "✓" : `+${task ? COG_COIN : 15}`}</em></span></button>`; };
+  const prog = (d) => { const task = taskById(d.id), P = PLAIN[d.id];
+    return `<div class="cg-prow">${glyph(d.id)}<span class="cg-pn"><b>${esc(task ? L(...task.name) : P.name)}</b><small>${esc(P.trains)}</small></span>
+      <span class="cg-rs">${sparkSVG(d.series.slice(-14), d.base, d.dir, 110, 26)}</span>${status(d)}</div>`; };
   b.innerHTML = `<div class="cg">
-    <header class="cg-head">
-      <div><h2 class="cg-title">${L("Today's check-in")}</h2><p>${L("Three short games. Each result is compared only with your own first sessions, never with anyone else.")}</p></div>
-      <div class="cg-ring" role="img" aria-label="${L(`${doneN} of 3 done today`)}"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="${R}" class="tr"/><circle cx="26" cy="26" r="${R}" class="pr" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - doneN / 3)}"/></svg><span><b>${doneN}</b>/3</span></div>
-    </header>
-    <div class="cg-today">${set.map(tile).join("")}</div>
-    <p class="cg-coinnote"><i class="cg-coin"></i>${L("Coins are for taking part, never for the score. A bad day pays the same as a good one.")}</p>
-    <h3 class="cg-h">${L("All skills")}</h3>
-    <div class="cg-list" role="list">${dr.map(row).join("")}</div>
-    <p class="cg-foot-note">${L("The shaded band is your usual range. The line is smoothed, so one bad day does not raise a flag; a few in a row do.")}</p>
-  </div>`;
-  b.querySelectorAll("[data-task]").forEach((x) => (x.onclick = () => runTask(x.dataset.task)));
-  b.querySelectorAll("[data-tests]").forEach((x) => (x.onclick = () => app.openTests(true)));
+    <p class="cg-lead">${L("Short games that show how sharp you are today, compared only with your own usual.")}</p>
+    <section class="cg-hero ${left.length ? "" : "done"}">
+      <div class="cg-hero-l"><span class="cg-kicker">${L("Today's check-in")}</span>
+        <h3>${left.length ? L(`3 games · about 3 minutes`) : L("Done for today")}</h3>
+        <ol class="cg-seq">${set.map((x) => `<li class="${got["cog_" + x.id] ? "ok" : ""}">${glyph(x.id)}<span>${esc(L(...x.name))}</span></li>`).join("")}</ol></div>
+      <div class="cg-hero-r">${left.length ? `<button class="primary cg-start" id="cg-start">${doneN ? L(`Continue · ${doneN} of 3 done`) : L("Start today's check-in")}</button>
+        <span class="cg-hint">+${COG_COIN} ${L("coins for each game you play. Your score never changes the coins.")}</span>`
+        : `<span class="cg-done">✓ ${L("All 3 played. Come back tomorrow, or play any game below.")}</span>`}</div>
+    </section>
+    <h3 class="cg-h">${L("Play any game")}</h3>
+    <div class="cg-grid">${["pvt", "memory", ...TASKS.map((x) => x.id)].map(card).join("")}</div>
+    <h3 class="cg-h">${L("How you're doing")}</h3>
+    <div class="cg-list">${dr.map(prog).join("")}</div>
+    <p class="cg-foot-note">${L("The shaded band on each line is your normal range. One bad day does not count; only a few in a row do.")}</p>
+    <h3 class="cg-h">${L("More")}</h3>
+    <div class="cg-more">
+      <button class="cg-card" data-more="psy"><svg class="cg-glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 10h20v30H14z"/><path d="M19 18h10M19 24h10M19 30h6"/></svg>
+        <span class="cg-cn"><b>${L("Full assessment (ASTRO-PSY)")}</b><span>${L("Questionnaires, reaction and 8 tasks, as used for crew selection.")}</span></span><span class="cg-cm">15–25 min<em>${got.astro ? "✓" : "+40"}</em></span></button>
+      <button class="cg-card" data-more="mood"><svg class="cg-glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M30 10a14 14 0 1 0 8 24 12 12 0 0 1-8-24z" class="f"/></svg>
+        <span class="cg-cn"><b>${L("Mood check-in")}</b><span>${L("Sleep, energy and stress, five sliders.")}</span></span><span class="cg-cm">30 s<em>${got.mood ? "✓" : "+10"}</em></span></button>
+    </div></div>`;
+  b.querySelector("#cg-start")?.addEventListener("click", () => runTask(left[0].id, left.slice(1).map((x) => x.id)));
+  b.querySelectorAll("[data-play]").forEach((x) => (x.onclick = () => { const id = x.dataset.play; if (id === "pvt") app.playPVT(); else if (id === "memory") app.playMemory(); else runTask(id); }));
+  b.querySelector('[data-more="psy"]').onclick = () => app.openPsy(true);
+  b.querySelector('[data-more="mood"]').onclick = () => app.playMood();
 }
-export function runTask(id) {
-  const t = taskById(id), app = A();
+// queue: the games still to play in today's check-in, after this one
+export function runTask(id, queue = []) {
+  const t = taskById(id), app = A(), P = PLAIN[id];
   app.sub(L(...t.name), (b) => {
-    b.innerHTML = `<div class="cg-intro">${glyph(t.id, "big")}<div><span class="cg-skill">${esc(L(...t.dom))} · ${L(`about ${t.min} min`)}</span>
-      <p>${esc(L(...t.how))}</p><button class="primary cg-go" id="nf-go">${L("Start")}</button></div></div><div id="nf-box" aria-live="polite"></div>`;
+    b.innerHTML = `<div class="cg-intro">
+      <div class="cg-intro-top">${glyph(t.id, "big")}<div><h3>${esc(L(...t.name))}</h3><span class="cg-skill">${L("Trains")} ${esc(P.trains)} · ${esc(P.time)}${P.rounds ? " · " + esc(P.rounds) : ""}</span></div></div>
+      <div class="cg-how"><h4>${L("How to play")}</h4><ol>${P.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+        <div class="cg-keys">${P.keys.map(([k, w]) => `<span><kbd>${esc(k)}</kbd>${esc(w)}</span>`).join("")}</div></div>
+      <button class="primary cg-go" id="nf-go">${L("Start")}</button></div><div id="nf-box" aria-live="polite"></div>`;
     let stop = () => {};
     app.setCleanup(() => stop());
     b.querySelector("#nf-go").onclick = (e) => {
       e.target.closest(".cg-intro").hidden = true;
       const box = b.querySelector("#nf-box");
-      stop = t.run(box, (res) => { stop(); stop = () => {}; done(b, t, res); }) || (() => {});
+      stop = t.run(box, (res) => { stop(); stop = () => {}; done(b, t, res, queue); }) || (() => {});
       box.querySelector(".nf-arena")?.focus?.();
     };
   });
 }
-function done(b, t, res) {
+function done(b, t, res, queue = []) {
   const app = A(), S = app.S;
   const clean = {}; for (const k in res) if (typeof res[k] === "number" && Number.isFinite(res[k])) clean[k] = res[k];
   (S.cog ||= []).push({ day: S.day, t: t.id, ...clean }); S.cog = S.cog.slice(-600);
@@ -330,15 +362,17 @@ function done(b, t, res) {
   const first = !S.daily.got["cog_" + t.id];
   if (first) { S.daily.got["cog_" + t.id] = true; app.addCoins(COG_COIN, L(...t.name)); }
   app.save();
-  const cmp = !d.ready ? L(`This builds your baseline (${d.need} more session${d.need === 1 ? "" : "s"} to go).`)
-    : d.level === 0 ? L("Within your usual range.") : d.level === 1 ? L("A little off your usual range lately. Worth watching, nothing more.")
-    : L("Drifting from your usual range over several sessions.");
+  const cmp = !d.ready ? L(`Play ${d.need} more time${d.need === 1 ? "" : "s"} and Nabu will know your normal for this game.`)
+    : d.level === 0 ? L("Normal for you.") : d.level === 1 ? L("A little below your usual lately. Worth keeping an eye on, nothing more.")
+    : L("Below your usual for a few sessions now. A rest, sleep or a talk can help.");
   b.querySelector("#nf-box").innerHTML = `<div class="card cg-result">${glyph(t.id, "big")}<div class="cg-score"><b>${clean.v}</b><span>${esc(t.unit)}</span></div><p>${cmp}</p>
     ${d.ready ? `<p>${sparkSVG(d.series.slice(-14), d.base, t.dir, 260, 54)}</p>` : ""}
     <p class="muted small">${first ? L(`+${COG_COIN} coins for taking part.`) : L("Already rewarded today; the result still counts for your trend.")}</p>
     ${d.level >= 2 ? `<button class="primary" id="nf-cm">${L("See self-care options")}</button>` : ""}
-    <button class="secondary" id="nf-again">${L("Back to tasks")}</button></div>`;
+    ${queue.length ? `<button class="primary cg-go" id="nf-next">${L(`Next game: ${L(...taskById(queue[0]).name)} ›`)}</button>` : ""}
+    <button class="secondary" id="nf-again">${queue.length ? L("Stop here") : L("Back to Brain check")}</button></div>`;
   b.querySelector("#nf-again").onclick = () => app.back();
+  b.querySelector("#nf-next")?.addEventListener("click", () => { app.back(); setTimeout(() => runTask(queue[0], queue.slice(1)), 60); });
   b.querySelector("#nf-cm")?.addEventListener("click", () => window.NABU_FEATURES?.openCountermeasures?.(true, "cognition"));
 }
 export { LEVEL_NAME };

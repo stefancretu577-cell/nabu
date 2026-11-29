@@ -40,7 +40,7 @@ function nudge() {
 }
 
 const MODS = () => [
-  ["cog", "🧠", L("Cognition"), L("8 short daily tasks · drift against your baseline"), () => openCognition(true)],
+  ["cog", "🧠", L("Brain check"), L("Today's 3 games, any game, and how you're doing"), () => openCognition(true)],
   ["sleep", "🌙", L("Sleep, light & workload"), L("Sleep log, circadian light plan, workload-aware advice"), () => openSleep(true)],
   ["crew", "👥", L("Crew check-in"), L("Anonymous cohesion trend and conflict early warning"), () => openCrew(true)],
   ["body", "🫀", L("Body map & digital twin"), L("Smart-garment feed, 3D scans, trends"), () => openBodyMap(true)],

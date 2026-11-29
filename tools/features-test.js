@@ -24,7 +24,7 @@ export async function run() {
   check("Lab button in the top bar", !!d.querySelector("#hud-lab"));
 
   F.openLab(); await wait(200);
-  check("Lab opens with all modules", d.querySelectorAll("[data-mod]").length === 7, title());
+  check("Lab opens with all modules", !!(await until(() => d.querySelectorAll("#panel-body [data-mod]").length === 7, 4000)), title());
   for (const [name, open] of [["cognition", F.openCognition], ["sleep", F.openSleep], ["crew", F.openCrew], ["body map", F.openBodyMap], ["self-care", F.openCountermeasures]]) {
     open(false); await wait(400); check(`${name} panel renders`, (body()?.textContent || "").length > 80, title());
   }
@@ -34,22 +34,27 @@ export async function run() {
   const concept = d.querySelector("#bm-q"); concept.checked = true; concept.dispatchEvent(new Event("change")); await wait(1300);
   check("future-sensor concept shows a brain map labelled as concept", !!d.querySelector(".nf-brain .nf-concept"));
 
+  // one Brain check menu: the medical-lab "Cognitive tests" opens it too, and the check-in button starts today's first game
+  A.openTests(false); await wait(300);
+  check("Cognitive tests opens the Brain check menu", title() === "Brain check" && !!d.querySelector("#cg-start"), title());
+  d.querySelector("#cg-start").click(); await wait(300);
+  check("Start today's check-in opens the first game with how-to-play", !!d.querySelector(".cg-how") && !!d.querySelector("#nf-go"), title());
   // play "Target taps": 16 clicks on the target
   const coins0 = A.S.coins;
-  F.openCognition(false); await wait(200); d.querySelector('[data-task="tapping"]').click(); await wait(200); d.querySelector("#nf-go").click(); await wait(100);
+  F.openCognition(false); await wait(200); d.querySelector('[data-play="tapping"]').click(); await wait(200); d.querySelector("#nf-go").click(); await wait(100);
   for (let i = 0; i < 16; i++) { d.querySelector(".nf-dot")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); await wait(20); }
   await wait(200);
   check("tapping task stores one numeric result", A.S.cog?.filter((c) => c.t === "tapping").length === 1 && typeof A.S.cog.find((c) => c.t === "tapping").v === "number");
   check("coins for taking part (+10)", A.S.coins === coins0 + 10, `${coins0} → ${A.S.coins}`);
   // play "Oxygen tanks": store every tank straight away (a score of 0 still pays)
-  F.openCognition(false); await wait(200); d.querySelector('[data-task="risk"]').click(); await wait(200); d.querySelector("#nf-go").click(); await wait(100);
+  F.openCognition(false); await wait(200); d.querySelector('[data-play="risk"]').click(); await wait(200); d.querySelector("#nf-go").click(); await wait(100);
   // store every tank without pumping (a pump can burst a tank at random, which would make the test flaky)
   for (let i = 0; i < 10; i++) { d.querySelector('[data-k="store"]')?.click(); await wait(20); }
   await wait(200);
   check("risk task stores a result", A.S.cog?.some((c) => c.t === "risk"));
   check("same coins for a low score as for a high one", A.S.coins === coins0 + 20, `${A.S.coins}`);
   // playing again the same day still counts for the trend, but pays nothing
-  F.openCognition(false); await wait(200); d.querySelector('[data-task="tapping"]').click(); await wait(200); d.querySelector("#nf-go").click(); await wait(100);
+  F.openCognition(false); await wait(200); d.querySelector('[data-play="tapping"]').click(); await wait(200); d.querySelector("#nf-go").click(); await wait(100);
   for (let i = 0; i < 16; i++) { d.querySelector(".nf-dot")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); await wait(10); }
   await wait(200);
   check("a second run the same day: counted, not paid again", A.S.cog.filter((c) => c.t === "tapping").length === 2 && A.S.coins === coins0 + 20);

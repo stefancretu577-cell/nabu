@@ -12,7 +12,7 @@
       if (v === "console") return;
       if (!w.NABU_FEATURES) return setTimeout(go, 100);
       w.document.querySelector("#intro")?.setAttribute("hidden", ""); w.document.querySelector("#gate")?.setAttribute("hidden", "");
-      const F = w.NABU_FEATURES, m = { lab: F.openLab, cog: () => F.openCognition(false), sleep: () => F.openSleep(false), crew: () => F.openCrew(false), body: () => { localStorage.setItem("nabu.concept", "on"); F.openBodyMap(false); }, cm: () => F.openCountermeasures(false), pitch: F.startPitch, laptop: () => setTimeout(() => w.NABU_APP.go("room", "command"), 3000), healthapp: () => w.NABU_APP.openHealthApp() };
+      const F = w.NABU_FEATURES, m = { lab: F.openLab, cog: () => F.openCognition(false), sleep: () => F.openSleep(false), crew: () => F.openCrew(false), body: () => { localStorage.setItem("nabu.concept", "on"); F.openBodyMap(false); }, cm: () => F.openCountermeasures(false), pitch: F.startPitch, laptop: () => setTimeout(() => w.NABU_APP.go("room", "command"), 3000), healthapp: () => w.NABU_APP.openHealthApp(), tests: () => w.NABU_APP.openTests(false), task: () => { F.openCognition(false); setTimeout(() => w.document.querySelector("#cg-start").click(), 300); } };
       m[v]();
     };
     go();

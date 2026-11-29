@@ -2242,6 +2242,7 @@ function openStation(sym) {
 
 /* ───────────────────────── cognitive tests ───────────────────────── */
 function openTests(push) {
+  if (window.NABU_FEATURES && !openTests.legacy) return NABU_FEATURES.openCognition(push === true);
   opener(push)("Cognitive tests", (b) => {
     const g = S.daily.got;
     const pre = avg(S.pvt.filter((p) => p.pre).map((p) => p.ms));
@@ -2743,6 +2744,9 @@ window.NABU_APP = {
   nextDay: (silent) => nextDay(silent), go: (v, room) => go(v, room), openTab, get testMode() { return TEST_MODE; },
   // on-device Guardian screen for any free text a feature collects (returns numbers only, routes flags like the journal)
   guardian: (text, source) => guardianCheck(text, source),
+  // the original mini-games and assessments, so the Brain check menu can open them
+  playPVT: () => sub("Catch the meteor", renderPVT), playMemory: () => sub("Fix the panel", renderMemory), playMood: () => sub("Mood check-in", renderMood),
+  openPsy: (push) => openPsy(push),
 };
 import("./features/index.js").catch((e) => console.warn("Nabu features did not load", e));
 
