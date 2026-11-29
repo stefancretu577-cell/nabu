@@ -104,6 +104,22 @@ t = t.replace('{name:"Ing. Marin",', '{name:"Eng. Marin",')
 # the last two Romanian strings on screen
 t = t.replace("Bluetooth (serviciul standard Heart Rate)", "Bluetooth (standard Heart Rate service)")
 t = t.replace(':"Deconectat"', ':"Disconnected"')
+t = t.replace('"detalii NOAA":"detalii NASA"', '"NOAA details":"NASA details"')
+t = t.replace('name:"Risc SANS (vedere)",unit:"% risc"', 'name:"SANS risk (vision)",unit:"% risk"')
+t = t.replace('"Teaca nervului optic (ONSD)"', '"Optic nerve sheath (ONSD)"')
+t = t.replace('unit:"% pierdere"', 'unit:"% loss"')
+t = t.replace('unit:"% risc"', 'unit:"% risk"')
+t = t.replace('children:["actualizat: ",', 'children:["updated: ",')
+t = t.replace('" · critic ≥ "', '" · critical ≥ "')
+t = t.replace('CRITIC:{title:"CRITIC"', 'CRITIC:{title:"Critical"').replace('CRITIC:{label:"CRITIC"', 'CRITIC:{label:"CRITICAL"')
+t = t.replace('"Relay oprit"', '"Relay off"').replace('"Nabu OS · ceasul astronautului"', '"Nabu OS · the astronaut\'s watch"')
+# the Lyra Base crew, as in the game and the console
+t = t.replace('Hp=[{name:"Cmdr. Ionescu",missionDays:142},{name:"Dr. Popa",missionDays:142},{name:"Eng. Marin",missionDays:87}]',
+              'Hp=[{name:"Commander",missionDays:142},{name:"Alexander",missionDays:142},{name:"Ana",missionDays:87}]')
+
+# 5b. remove the Nabu OS smartwatch section (a watch simulator and relay set-up, not part of the game)
+t = t.replace("y.jsx(Dee,{onComplete:S}),y.jsx(Zee,{})]}", "y.jsx(Dee,{onComplete:S})]}")
+t = t.replace(',"To-do list","Nabu OS watch"]', ',"To-do list"]')
 
 # 6. override stylesheet, loaded last
 t = t.replace("</head>", f'{MARK}<link rel="stylesheet" href="theme.css"></head>', 1) if "</head>" in t else t.replace('<div id="root"></div>', f'{MARK}<link rel="stylesheet" href="theme.css"><div id="root"></div>', 1)
