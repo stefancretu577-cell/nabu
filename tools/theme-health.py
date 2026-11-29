@@ -111,6 +111,8 @@ t = t.replace('unit:"% pierdere"', 'unit:"% loss"')
 t = t.replace('unit:"% risc"', 'unit:"% risk"')
 t = t.replace('children:["actualizat: ",', 'children:["updated: ",')
 t = t.replace('" · critic ≥ "', '" · critical ≥ "')
+t = t.replace('"ro-RO"', '"en-GB"')                          # dates and times in English format
+t = t.replace('watch:"WARNING",alert:"CRITIC"}', 'watch:"WARNING",alert:"CRITICAL"}')
 t = t.replace('CRITIC:{title:"CRITIC"', 'CRITIC:{title:"Critical"').replace('CRITIC:{label:"CRITIC"', 'CRITIC:{label:"CRITICAL"')
 t = t.replace('"Relay oprit"', '"Relay off"').replace('"Nabu OS · ceasul astronautului"', '"Nabu OS · the astronaut\'s watch"')
 # the Lyra Base crew, as in the game and the console

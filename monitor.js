@@ -357,9 +357,9 @@ function buildReport({ meta, fatigue, quality, selfReport, testResults, history,
 /* ======================= 6. SHOWING THE REPORT (HTML) ======================= */
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function renderReportHTML(r){
-  const col = { ok: ['#DFF2E7', '#1E7F4E'], warn: ['#FFF2CC', '#9A6B00'], bad: ['#FBE0E0', '#B42323'], info: ['#E9EDF4', '#5B6782'] }[r.summary.level] || ['#E9EDF4', '#5B6782'];
+  const col = { ok: ['#1d3a2c', '#7fdc9c'], warn: ['#3a3018', '#f2c14e'], bad: ['#3d1f27', '#f48c9a'], info: ['#262137', '#a197b8'] }[r.summary.level] || ['#262137', '#a197b8'];
   const F = r.fatigue, T = r.testResults;
-  const td = 'style="padding:5px 8px;border-bottom:1px solid #D5DBE6;text-align:left"';
+  const td = 'style="padding:5px 8px;border-bottom:1px solid #3a3350;text-align:left"';
   const tbl = (head, rows) => `<table style="border-collapse:collapse;width:100%;font-size:13px"><thead><tr>${head.map(h => `<th ${td}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(rw => `<tr>${rw.map(c => `<td ${td}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const tag = ok => ok ? '<span style="color:#1E7F4E">valid</span>' : '<span style="color:#B42323">invalid</span>';
   const sec = (title, body) => `<section style="display:grid;gap:8px"><h3 style="margin:0;font-size:15px">${esc(title)}</h3>${body}</section>`;
@@ -385,13 +385,13 @@ function renderReportHTML(r){
   }
   parts.push(sec('Data quality', `<p style="margin:0;font-size:13px">Valid frames: ${r.dataQuality.validPct}% · face visible: ${r.dataQuality.facePct}%` +
     (r.dataQuality.hiddenS ? ` · the app was in the background for ${r.dataQuality.hiddenS} s` : '') + ` · source: ${r.source.simulated ? 'simulation' : 'front camera'}${r.source.error ? ' · ' + esc(r.source.error) : ''}</p>`));
-  parts.push(`<p style="margin:0;font-size:12px;color:#5B6782">${r.limits.map(esc).join(' ')} ${esc(r.privacy)}</p>`);
+  parts.push(`<p style="margin:0;font-size:12px;color:#a197b8">${r.limits.map(esc).join(' ')} ${esc(r.privacy)}</p>`);
   return `<div class="nabu-report" style="display:grid;gap:14px;font:14px/1.5 system-ui,sans-serif;color:inherit">${parts.join('')}</div>`;
 }
 function downloadReport(r, kind = 'json'){
   const name = `nabu-report-${(r.astronaut || 'an astronaut').replace(/\W+/g, '_')}-${r.generatedAt.slice(0, 16).replace(/[:T]/g, '-')}`;
   const blob = kind === 'html'
-    ? new Blob([`<!DOCTYPE html><html lang="ro"><head><meta charset="utf-8"><title>Raport Nabu</title></head><body style="max-width:860px;margin:24px auto;padding:0 16px"><h1 style="font:600 22px system-ui">Raport Nabu · ${esc(r.astronaut)} · ${esc(new Date(r.generatedAt).toLocaleString('ro-RO'))}</h1>${renderReportHTML(r)}</body></html>`], { type: 'text/html' })
+    ? new Blob([`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Nabu report</title></head><body style="max-width:860px;margin:24px auto;padding:0 16px"><h1 style="font:600 22px system-ui">Nabu report · ${esc(r.astronaut)} · ${esc(new Date(r.generatedAt).toLocaleString('en-GB'))}</h1>${renderReportHTML(r)}</body></html>`], { type: 'text/html' })
     : new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + (kind === 'html' ? '.html' : '.json'); a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -402,14 +402,14 @@ function consentDialog(){
   return new Promise(resolve => {
     const w = document.createElement('div');
     w.style.cssText = 'position:fixed;inset:0;background:rgba(11,31,58,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:2147483000;font:14px/1.5 system-ui,sans-serif';
-    w.innerHTML = `<div role="dialog" aria-modal="true" style="background:#fff;color:#16213A;border-radius:14px;max-width:500px;padding:22px">
+    w.innerHTML = `<div role="dialog" aria-modal="true" style="background:#1d1a2a;color:#ece6f6;border:1px solid #3a3350;border-radius:14px;max-width:500px;padding:22px">
       <h2 style="margin:0 0 8px;font-size:18px">Fatigue measurement during the test</h2>
       <p style="margin:0 0 8px">While the test runs, Nabu can use the front camera to measure how long the eyes stay slowly closed (PERCLOS), an objective sign of fatigue.</p>
       <ul style="margin:0 0 14px;padding-left:18px"><li>The camera only runs during the test and stops at the end.</li>
       <li>No image is saved or sent, with one exception: if you do not answer an emergency check, a single still goes to the crew so they can find you.</li>
       <li>It does not detect emotions, stress or “lies”.</li><li>You can withdraw your consent at any time.</li></ul>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-a="1" style="font:600 14px system-ui;border:0;border-radius:8px;padding:9px 14px;background:#D9581A;color:#fff;cursor:pointer">I agree</button>
-      <button data-a="0" style="font:600 14px system-ui;border:1px solid #D5DBE6;border-radius:8px;padding:9px 14px;background:#E9EDF4;color:#16213A;cursor:pointer">Not now</button></div></div>`;
+      <button data-a="0" style="font:600 14px system-ui;border:1px solid #3a3350;border-radius:8px;padding:9px 14px;background:#262137;color:#ece6f6;cursor:pointer">Not now</button></div></div>`;
     w.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; w.remove(); resolve(b.dataset.a === '1'); });
     document.body.appendChild(w);
   });
@@ -486,11 +486,11 @@ const FrameUI = {
     if (!on){ if (this.pop){ this.pop.remove(); this.pop = null; } return; }
     if (!this.pop){
       const p = this.pop = document.createElement('div'); p.id = 'nabu-bgmon-framepop'; p.setAttribute('role', 'alert');
-      p.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:2147483001;max-width:min(460px,calc(100vw - 24px));background:#fff;color:#16213A;border:4px solid #D9581A;border-radius:16px;padding:18px 20px;text-align:center;font:15px/1.5 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.3);pointer-events:none';
+      p.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:2147483001;max-width:min(460px,calc(100vw - 24px));background:#1d1a2a;color:#ece6f6;border:1px solid #3a3350;border:4px solid #D9581A;border-radius:16px;padding:18px 20px;text-align:center;font:15px/1.5 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.3);pointer-events:none';
       document.body.appendChild(p);
     }
-    if (root.NABU_EMBED){ this.pop.innerHTML = `<div style="font-size:20px;font-weight:700;margin-bottom:6px">Back in view, please</div><div>${esc(msg)}</div><div style="font-size:12px;color:#5B6782;margin-top:6px">Nabu checks for fatigue in the background. You can carry on.</div>`; return; }
-    this.pop.innerHTML = `<div style="font-size:20px;font-weight:700;margin-bottom:6px">Back into the frame</div><div>${esc(msg)}</div><div style="font-size:12px;color:#5B6782;margin-top:6px">Keep your eyes inside the box at the top left. The test goes on.</div>`;
+    if (root.NABU_EMBED){ this.pop.innerHTML = `<div style="font-size:20px;font-weight:700;margin-bottom:6px">Back in view, please</div><div>${esc(msg)}</div><div style="font-size:12px;color:#a197b8;margin-top:6px">Nabu checks for fatigue in the background. You can carry on.</div>`; return; }
+    this.pop.innerHTML = `<div style="font-size:20px;font-weight:700;margin-bottom:6px">Back into the frame</div><div>${esc(msg)}</div><div style="font-size:12px;color:#a197b8;margin-top:6px">Keep your eyes inside the box at the top left. The test goes on.</div>`;
   }
 };
 /** Full screen "Are you OK? Test paused": blocks the test, sounds continuously, waits for the answer. */
