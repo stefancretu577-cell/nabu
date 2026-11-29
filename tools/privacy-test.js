@@ -25,6 +25,17 @@ function poisonedState() {
     guard: { sent: [{ to: "Dr. Matei", category: "self", level: 2, day: 4, text: "JOURNAL-SECRET the flagged sentence", excerpt: "JOURNAL-SECRET" }],
       scans: [{ day: 4, segs: 3, segments: ["JOURNAL-SECRET"] }], signals: [{ day: 4, cat: "self", level: 2, text: "JOURNAL-SECRET" }], share2: "ask" },
     camera: { frame: JPEG },
+    // features/
+    cog: [{ day: 5, t: "nback", v: 82, hits: 5, answers: ["ANSWER-SECRET"] }, { day: 5, t: "chat", v: 1, text: "TYPED-SECRET" }, { day: 6, t: "risk", v: "TYPED-SECRET" }],
+    cogSum: [{ id: "nback", level: 1, ready: true, base: 80, now: 70, z: 1.6, note: "NOTE-SECRET" }],
+    sleepLog: [{ day: 5, bed: 1380, wake: 420, dur: 8, q: 4, nap: 0, dream: "JOURNAL-SECRET dream" }],
+    workload: [{ day: 5, hours: 9, tlx: 55, items: ["ANSWER-SECRET", 70, 40] }],
+    crewCheck: [{ day: 5, coh: 2, sup: 1, ten: 2, hrs: 3, who: "ANSWER-SECRET" }],
+    crew: { level: 1, base: 5.8, now: 5, who: "ANSWER-SECRET", days: [{ day: 4, n: 4, coh: 5, cohSd: 1, sup: 5, tension: 25, names: ["ANSWER-SECRET"] }, { day: 5, n: 2, coh: 2, cohSd: 0, sup: 1, tension: 100 }] },
+    sensorDays: [{ day: 5, restHr: 60, spo2: 97.5, ecg: [1, 2, 3], raw: "ANSWER-SECRET" }],
+    twin: [{ day: 14, lean: 57.9, fluidShift: 6, points: [[0, 1, 2]], mesh: "ANSWER-SECRET" }],
+    twinSum: [{ k: "lean", level: 0, base: 58.2, last: 57.9 }],
+    cm: [{ day: 5, kind: "cbt", why: "stress", before: 70, after: 40, text: ["TYPED-SECRET my thought"] }, { day: 5, kind: "diary", text: "TYPED-SECRET" }],
   };
 }
 const poisoned = {
@@ -76,7 +87,11 @@ export async function run() {
   const S = sent["nabu.en.v2"];
   check("numbers the console needs are still there", S.day === 12 && S.pvt.length === 2 && S.psy[0].kss === 6 && S.psy[0].index === 72 && S.mood[0].stress === 4 && S.bgFatigue[0].perclos === 7 && S.guard.sent[0].level === 2 && S.psy[0].baseline.z === 0.4);
   check("Guardian flags carry no text", S.guard.sent.every((f) => f.text === "not included") && !("signals" in S.guard));
-  check("only listed top-level keys leave", Object.keys(S).every((k) => ["day", "pvt", "psy", "activity", "mood", "bgFatigue", "guard"].includes(k)), Object.keys(S).join(","));
+  check("only listed top-level keys leave", Object.keys(S).every((k) => ["day", "pvt", "psy", "activity", "mood", "bgFatigue", "guard", "memory", "cog", "cogSum", "sleepLog", "workload", "crew", "sensorDays", "twin", "twinSum", "cm"].includes(k)), Object.keys(S).join(","));
+  check("the astronaut's own crew answers never leave (only the aggregate)", !("crewCheck" in S) && S.crew.days.length === 2 && S.crew.days[1].hidden === true && !("coh" in S.crew.days[1]));
+  check("cognition rows keep numbers and known task ids only", S.cog.length === 1 && S.cog[0].t === "nback" && S.cog[0].v === 82 && !("answers" in S.cog[0]));
+  check("no raw ECG or scan points leave", !("ecg" in S.sensorDays[0]) && !("points" in S.twin[0]));
+  check("self-care keeps the option and ratings, never the text", S.cm.length === 1 && S.cm[0].before === 70 && S.cm[0].after === 40 && !("text" in S.cm[0]));
   check("garbage input does not throw", (() => { try { for (const k in F.OUT.a) { F.OUT.a[k](null); F.OUT.a[k]("str"); F.OUT.a[k](42); F.OUT.a[k]([1, 2]); } return true; } catch { return false; } })());
 
   // 2. the real sync.js on the wire

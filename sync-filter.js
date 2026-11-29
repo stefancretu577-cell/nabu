@@ -36,11 +36,27 @@
   const CATS = ["self", "others", "ship", "medical", "distress"];
   const flag = (x) => obj(x, (o) => ({ ...pick(o, { to: s(40), at: n, category: (v) => oneOf(v, CATS), level: n, day: n, source: s(20), flaggedSegments: n, of: n, consent: s(60) }), text: "not included" }));
   const scanLog = (x) => obj(x, (o) => pick(o, { day: n, at: n, source: s(20), segs: n }));
+  // features/: every value a number, an id from a fixed list, or an aggregate
+  const TASK = ["nback", "attention", "spatial", "risk", "emotion", "reasoning", "tracking", "tapping"];
+  const cogRow = (x) => obj(x, (o) => { const t = oneOf(o.t, TASK); if (!t || num(o.v) == null) return null; const r = { t }; for (const k of ["day", "v", "hits", "falseAlarms", "misses", "accuracy", "rt", "interference", "bursts", "points", "samples", "mt"]) if (num(o[k]) != null) r[k] = o[k]; return r; });
+  const cogSum = (x) => obj(x, (o) => pick(o, { id: (v) => oneOf(v, ["pvt", "memory", ...TASK]), level: n, ready: b, base: n, now: n, z: n }));
+  const sleepRow = (x) => obj(x, (o) => pick(o, { day: n, bed: n, wake: n, dur: n, q: n, nap: n }));
+  const workRow = (x) => obj(x, (o) => pick(o, { day: n, hours: n, tlx: n }));
+  const crewDay = (x) => obj(x, (o) => (o.hidden ? { day: num(o.day), hidden: true } : pick(o, { day: n, n: n, coh: n, cohSd: n, sup: n, tension: n })));
+  // only the crew aggregate leaves, and only for days with ≥3 answers; the astronaut's own answers (S.crewCheck) never do
+  const crew = (v) => obj(v, (o) => ({ ...pick(o, { level: n, base: n, now: n }), days: arr(o.days, (d) => { const c = crewDay(d); return c && !c.hidden && (c.n ?? 0) < 3 ? { day: c.day, hidden: true } : c; }, 30) }));
+  const sensorDay = (x) => obj(x, (o) => pick(o, { day: n, pre: b, restHr: n, hrv: n, br: n, spo2: n, skinT: n, foreT: n, activeMin: n }));
+  const twinRow = (x) => obj(x, (o) => pick(o, { day: n, pre: b, lean: n, fat: n, bmd: n, fluidShift: n, spine: n, calf: n, waist: n }));
+  const twinSum = (x) => obj(x, (o) => pick(o, { k: s(20), level: n, base: n, last: n }));
+  const cmRow = (x) => obj(x, (o) => { const kind = oneOf(o.kind, ["breath", "light", "pst", "cbt", "exercise"]); return kind ? { kind, ...pick(o, { day: n, why: (v) => oneOf(v, ["cognition", "sleep", "crew", "stress", "body", "any"]), before: n, after: n }) } : null; });
   function state(S) {
     if (!S || typeof S !== "object") return null;
     return {
       day: num(S.day), pvt: arr(S.pvt, pvt, 120), psy: arr(S.psy, psy, 60), activity: arr(S.activity, activity, 200), mood: arr(S.mood, mood, 200),
       bgFatigue: arr(S.bgFatigue, fatigue, 120), guard: S.guard ? { sent: arr(S.guard.sent, flag, 100), scans: arr(S.guard.scans, scanLog, 300) } : undefined,
+      memory: arr(S.memory, (x) => obj(x, (o) => pick(o, { day: n, span: n, pre: b })), 120),
+      cog: arr(S.cog, cogRow, 400), cogSum: arr(S.cogSum, cogSum, 12), sleepLog: arr(S.sleepLog, sleepRow, 60), workload: arr(S.workload, workRow, 60),
+      crew: crew(S.crew) || undefined, sensorDays: arr(S.sensorDays, sensorDay, 60), twin: arr(S.twin, twinRow, 20), twinSum: arr(S.twinSum, twinSum, 16), cm: arr(S.cm, cmRow, 100),
     };
   }
 

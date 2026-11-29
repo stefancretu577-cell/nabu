@@ -1572,7 +1572,7 @@ function renderCoins(b) {
     <div class="earn-hero"><div><div class="hud-label">Your balance</div><div class="earn-bal"><span class="coin big"></span>${S.coins}</div></div>
       <p>Short on coins? The quickest ways to earn are a camera workout or a few cognitive tests.</p></div>
     <div class="earn-main">
-      <button class="earn-card hot" data-open="exercise"><span class="ic">${ICON.camera}</span><span class="t">Camera workout</span><span class="d">The camera checks your movement pattern. Only correct reps count.</span><span class="r">${S.daily.exerciseCoins} / ${REWARD.exerciseCap} today</span></button>
+      <button class="earn-card hot" data-open="exercise"><span class="ic">${ICON.camera}</span><span class="t">Camera workout</span><span class="d">The camera coaches your form. Coins are for every rep you do, not for scores.</span><span class="r">${S.daily.exerciseCoins} / ${REWARD.exerciseCap} today</span></button>
       <button class="earn-card hot" data-open="tests"><span class="ic">${ICON.brain}</span><span class="t">Cognitive tests</span><span class="d">Reaction, memory and today's mood. 2–3 minutes.</span><span class="r">${testsLeft ? `${testsLeft} left · up to +${REWARD.pvt + REWARD.memory + REWARD.mood}` : "all done today"}</span></button>
     </div>
     <div class="section-label">More ways to earn</div>
@@ -1670,6 +1670,7 @@ function nextDay(silent) {
   const due = analysisDueOn(S.day);
   if (due) S.analyses.push(makeAnalysis(due, S.day));
   save(); renderHUD();
+  window.dispatchEvent(new CustomEvent("nabu:day", { detail: { day: S.day } }));
   if (!silent) {
     toast(`Day ${S.day} begins.` + (due ? " New medical results uploaded." : ""));
     if (phaseOf(S.day) !== prevPhase) toast(`New phase: ${phaseOf(S.day)}`);
@@ -2255,6 +2256,7 @@ function openTests(push) {
         <button class="earn-card ${g.memory ? "done" : ""}" id="t-mem"><span class="ic">${ICON.check}</span><span class="t">Fix the panel</span><span class="d">Working memory · 1–2 minutes</span><span class="r">${g.memory ? "done today" : "+" + REWARD.memory}</span></button>
         <button class="earn-card ${g.mood ? "done" : ""}" id="t-mood"><span class="ic">${ICON.moon}</span><span class="t">Mood check-in</span><span class="d">Sleep, energy, stress · 30 seconds</span><span class="r">${g.mood ? "done today" : "+" + REWARD.mood}</span></button>
       </div>
+      <button class="psy-last" id="t-cog">${window.NABU_FEATURES ? "8 more brain tasks · attention, 2-back, spatial, risk, emotions, reasoning, fine motor ›" : ""}</button>
       <div class="card"><h3>Your baseline</h3>
         <p>Pre-flight reaction: <b class="mono">${Math.round(pre)} ms</b>${lastP ? ` · last test (day ${lastP.day}): <b class="mono">${lastP.ms} ms</b>` : ""}</p>
         <p>Pre-flight memory: <b class="mono">${S.memory.find((m) => m.pre)?.span ?? "-"} steps</b>${lastM ? ` · last test: <b class="mono">${lastM.span} steps</b>` : ""}</p></div>
@@ -2264,6 +2266,7 @@ function openTests(push) {
     $("#t-pvt", b).onclick = () => sub("Catch the meteor", renderPVT);
     $("#t-mem", b).onclick = () => sub("Fix the panel", renderMemory);
     $("#t-mood", b).onclick = () => sub("Mood check-in", renderMood);
+    const tc = $("#t-cog", b); if (window.NABU_FEATURES) tc.onclick = () => NABU_FEATURES.openCognition(true); else tc.remove();
     bindWellnessActions(b);
   });
 }
@@ -2463,9 +2466,12 @@ function openAnalyses(push) {
    The ARED coach (ared/index.html) runs inside the tablet. It recognises five exercises of the ISS resistive device
    with MediaPipe, counts reps and checks form. Every saved set is reported back here and turns into Nabu coins. */
 function setCoins(set) {
-  // 2 coins per rep with good form, +10 for a good set (at least 80% of the reps with good form and the target reached)
+  // coins pay for taking part, never for the score: 2 per rep done, +10 for a finished set (the target reached).
+  // Form is still checked and shown ("good set" = at least 80% of reps with good form), but it does not change the coins,
+  // so there is no reason to push through bad form for a reward.
   const goodSet = set.reps >= Math.min(set.target, 10) && set.good / set.reps >= 0.8;
-  const want = set.good * REWARD.rep + (goodSet ? REWARD.goodSet : 0);
+  const finished = set.reps >= Math.min(set.target || 10, 10);
+  const want = set.reps * REWARD.rep + (finished ? REWARD.goodSet : 0);
   return { goodSet, coins: Math.max(0, Math.min(want, REWARD.exerciseCap - S.daily.exerciseCoins)), want };
 }
 window.addEventListener("message", (e) => {
@@ -2480,8 +2486,8 @@ window.addEventListener("message", (e) => {
     S.exerciseLog.push({ day: S.day, ex: d.exercise, name: d.name, ok: d.good, total: d.reps, goodSets: goodSet ? 1 : 0, loadKg: d.loadKg, volumeKg: d.volumeKg });
     if (S.streak.exerciseLast !== S.day) { S.streak.exercise = S.streak.exerciseLast === S.day - 1 ? S.streak.exercise + 1 : 1; S.streak.exerciseLast = S.day; }
     save();
-    if (coins) addCoins(coins, `${d.name}: ${d.good}/${d.reps} good reps${goodSet ? " · good set" : ""}`);
-    else toast(want ? `Daily workout coins reached (${REWARD.exerciseCap}). Set logged.` : `${d.name}: set logged. Reps with good form earn coins.`);
+    if (coins) addCoins(coins, `${d.name}: ${d.reps} reps${goodSet ? " · good form" : ""}`);
+    else toast(want ? `Daily workout coins reached (${REWARD.exerciseCap}). Set logged.` : `${d.name}: set logged.`);
     const text = coins ? `Set saved: ${d.reps} reps, ${d.volumeKg} kg volume · +${coins} coins in Nabu.` : `Set saved: ${d.reps} reps, ${d.volumeKg} kg volume.`;
     try { frame?.contentWindow.postMessage({ src: "nabu", type: "coins", text }, location.origin); } catch {}
     const t = $("#ex-today"); if (t) t.textContent = S.daily.exerciseCoins;
@@ -2491,7 +2497,7 @@ function openExercise(push) {
   bgPause();
   opener(push)("Camera workout · ARED coach", (b) => {
     b.innerHTML = `<div class="ared-bar"><span class="pill private">Video stays on this device</span>
-        <span class="mono small" style="color:var(--coin)">+${REWARD.rep} per good rep · +${REWARD.goodSet} per good set · <span id="ex-today">${S.daily.exerciseCoins}</span>/${REWARD.exerciseCap} today</span></div>
+        <span class="mono small" style="color:var(--coin)">+${REWARD.rep} per rep · +${REWARD.goodSet} per finished set · <span id="ex-today">${S.daily.exerciseCoins}</span>/${REWARD.exerciseCap} today</span></div>
       <iframe id="ared-frame" class="ared-frame" src="ared/index.html" title="ARED coach" allow="camera; fullscreen"></iframe>`;
     cleanup = () => { try { $("#ared-frame")?.contentWindow.postMessage({ src: "nabu", type: "stop" }, location.origin); } catch {} const f = $("#ared-frame"); if (f) { f.src = "about:blank"; f.remove(); } bgResume(); };
   }, { wide: true });
@@ -2723,6 +2729,19 @@ function testBar() {
     if (t === "exit") { localStorage.removeItem(KEY); location.href = location.pathname; }
   };
 }
+
+/* ───────────────────────── bridge for the feature modules (features/) ─────────────────────────
+   The modules in features/ (cognition, sleep, crew, body map, countermeasures, pitch mode…) use only this object, so the
+   game code stays as it is and a module that fails cannot break the game. */
+window.NABU_APP = {
+  get S() { return S; }, get day() { return S.day; }, save, addCoins, logAct, toast, esc, REWARD, ICON, PSY, MED,
+  openPanel, sub, back: backPanel, close: closePanel, rerender, setCleanup(f) { cleanup = f; },
+  openBreath: (push) => openBreath(push), openExercise: (push) => openExercise(push), openTests: (push) => openTests(push), openHealthApp, openMood,
+  nextDay: (silent) => nextDay(silent), go: (v, room) => go(v, room), openTab, get testMode() { return TEST_MODE; },
+  // on-device Guardian screen for any free text a feature collects (returns numbers only, routes flags like the journal)
+  guardian: (text, source) => guardianCheck(text, source),
+};
+import("./features/index.js").catch((e) => console.warn("Nabu features did not load", e));
 
 /* ───────────────────────── wiring ───────────────────────── */
 $("#brand").onclick = () => { if (!$("#panel").hidden) closePanel(); go("planet"); arriveAnim(); };

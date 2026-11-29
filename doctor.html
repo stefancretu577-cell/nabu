@@ -40,7 +40,9 @@ header > * { white-space: nowrap; }
 .switch:hover, .freeze:hover { background: var(--s2); color: var(--fg); }
 .freeze i { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); } .freeze.paused i { background: var(--amber); }
 .linkbox { height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 8px; border: 1px solid var(--bd2); background: var(--s1); font-size: 12px; color: var(--fg2); }
-.linkbox input { width: 74px; height: 24px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--fg); font: 700 13px ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
+.linkbox input::placeholder { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--mut); }
+.linkbox input:focus { width: 220px; text-transform: none; letter-spacing: 0; text-align: left; }
+.linkbox input { transition: width .2s; width: 96px; height: 24px; border: 1px solid var(--bd2); border-radius: 6px; background: var(--bg); color: var(--fg); font: 700 13px ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
 .linkbox i { width: 7px; height: 7px; border-radius: 50%; background: var(--bd2); } .linkbox i.ok { background: var(--teal); box-shadow: 0 0 8px var(--teal); } .linkbox i.wait { background: var(--amber); }
 .freeze.paused { border-color: rgba(214,164,70,.5); color: var(--fg); }
 .freeze b { padding: 1px 7px; border-radius: 6px; background: var(--amber); color: #241a05; font: 600 11px var(--fm); }
@@ -231,6 +233,7 @@ th { color: var(--mut); font: 500 12px var(--fb); } td.n { font-family: var(--fm
 <script>window.NABU_SIDE = "d";</script>
 <script src="sync-filter.js"></script>
 <script src="sync.js"></script>
+<script type="module" src="features/console.js"></script>
 <script>
 /* The psychologist's side of Nabu. Live data comes from the astronaut's account (same browser in this prototype):
    "nabu.en.v2" (mission data), "nabu.live" (heartbeat), "nabu.inbox"/"nabu.inbox.replies" (messages both ways),
@@ -299,9 +302,11 @@ function render() {
   {
     const d0 = sel === "me" ? liveData(S) : null;
     const sig = sel + "|" + day + "|" + (d0 ? [d0.sess.length, d0.act.length, d0.flags.length, d0.bg.length, d0.mood.length, d0.pvt.length, d0.scans.length].join(",") : "demo") + "|" + Object.keys(read("bhc.reviewed", {})).length + "|" + read("bhc.history", []).length + "|" + histF.range + histF.type + "|" + (online ? 1 : 0);
-    if (!forceNext && sig === lastSig) { stamp(); return; }                 // nothing new: leave the page alone
-    if (!forceNext && frozen) { if (sig !== lastSig) { pending++; lastSig = sig; paintFreeze(); } return; }
-    lastSig = sig; forceNext = false; pending = 0; paintFreeze();
+    // the feature data (features/console.js) is part of what counts as "new"
+    const sigX = sig + "|" + [(S.cog || []).length, (S.sleepLog || []).length, (S.workload || []).length, (S.cm || []).length, (S.twin || []).length, S.crew ? `${S.crew.level}:${S.crew.now}` : "", window.NABU_CONSOLE_EXT ? 1 : 0].join(",");
+    if (!forceNext && sigX === lastSig) { stamp(); return; }                 // nothing new: leave the page alone
+    if (!forceNext && frozen) { if (sigX !== lastSig) { pending++; lastSig = sigX; paintFreeze(); } return; }
+    lastSig = sigX; forceNext = false; pending = 0; paintFreeze();
   }
   const keep = {}; [".tl", ".feed", ".hist"].forEach((q) => { const el = document.querySelector(q); if (el) keep[q] = el.scrollTop; });
   const openDays = new Set([...document.querySelectorAll(".hday[open]")].map((x) => x.dataset.day));
@@ -357,6 +362,8 @@ function render() {
     ${historyBox(p, d, day)}
     <div class="box"><h2>Assessments</h2>${d.sess.length ? `<table><thead><tr><th>Day</th><th>Status</th><th>Index</th><th>PERCLOS</th><th>PVT</th><th>KSS</th><th>Camera</th></tr></thead><tbody>
       ${d.sess.slice().reverse().slice(0, 12).map((s) => `<tr><td class="n">${s.day}</td><td><span class="tag ${s.level || "info"}">${LEVEL[s.level || "info"]}</span></td><td class="n">${s.index ?? "–"}</td><td class="n">${s.perclos != null ? s.perclos + "%" : "–"}</td><td class="n">${s.pvt ? s.pvt.meanRT + " ms" : "–"}</td><td class="n">${s.kss ?? "–"}</td><td class="n">${s.validPct ?? "–"}%${s.simulated ? " · sim" : ""}</td></tr>`).join("")}</tbody></table>` : `<p class="empty">No assessment yet. When ${esc(p.name)} finishes ASTRO-PSY, it appears here.</p>`}</div>`;
+  // trends, drift and early warnings from features/console.js (numbers only)
+  if (window.NABU_CONSOLE_EXT) try { NABU_CONSOLE_EXT($("#main"), { live: !!p.live, S, name: p.name }); } catch (e) { console.warn(e); }
   const next = 14 - ((day - 1) % 14), inbox = read("nabu.inbox", []).filter((m) => m.to === sel), replies = read("nabu.inbox.replies", []);
   const sig = sel + ":" + inbox.length + ":" + replies.length;
   if ($("#ppc").dataset.sig !== sig) {
