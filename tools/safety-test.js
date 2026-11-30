@@ -64,10 +64,36 @@ export async function run() {
 
   // fire: a small flickering flame-coloured patch; a red poster that does not flicker; the whole room turning orange
   const frame = (fn) => { const d = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) { const [r, g, b] = fn(i % W, Math.floor(i / W)); d.set([r, g, b, 255], i * 4); } return d; };
-  const fd = createFireDetector(W, H); let fire = false;
-  for (let t = 0; t <= 5000; t += 125) { const k = Math.floor(t / 125); fire = fd.push(t, frame((x, y) => (x > 30 && x < 40 && y > 30 && y < 42 && (x + y + k) % 2 ? [255, 160, 40] : [70, 70, 80]))).fire || fire; }
-  check("camera: flickering flame-coloured patch for > 3 s → fire", fire);
-  const fd2 = createFireDetector(W, H); fire = false;
+  // a camera picture at 5 frames a second for `ms`; scene(x, y, k, rnd) → a colour or null for the room behind
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const room = (x, y) => (y > 45 ? [110, 90, 70] : [95, 92, 100]);
+  const watchFire = (ms, scene, exclude) => {
+    const d = createFireDetector(W, H); let fire = false;
+    for (let t = 0, k = 0; t <= ms; t += 200, k++) { const s = { k, j: rnd() }; fire = d.push(t, frame((x, y) => scene(x, y, s) || room(x, y)), exclude ? exclude(k) : []).fire || fire; }
+    return fire;
+  };
+  // a flame: a teardrop in one place whose height, width and tip jump about from frame to frame
+  const flame = (cx, base, size) => (x, y, s) => {
+    const hgt = size * (1.6 + 0.8 * s.j), wid = size * (0.5 + 0.25 * ((s.k * 7) % 5) / 4), tip = (s.j - 0.5) * size * 0.5;
+    const u = (base - y) / hgt; if (u < 0 || u > 1) return null;
+    const half = wid * Math.sin(Math.PI * Math.min(1, u * 1.3)) * (1 - u * 0.6), dx = x - cx - tip * u;
+    if (Math.abs(dx) > half) return null;
+    return u < 0.45 && Math.abs(dx) < half * 0.5 ? [255, 235, 120] : [255, 150 + 40 * u, 30];
+  };
+  check("camera: a small flame flickering in place for > 3 s → fire", watchFire(5000, flame(35, 40, 4)));
+  check("camera: a big fire flickering in place → fire", watchFire(5000, flame(40, 55, 12)));
+  check("camera: a flame next to a person's face → still fire", watchFire(5000, (x, y, s) => flame(60, 45, 4)(x, y, s) || ((x - 30) ** 2 + (y - 22) ** 2 < 90 ? [215, 165, 125] : null), () => [{ x0: 0.25, y0: 0.2, x1: 0.5, y1: 0.55 }]));
+  check("camera: a flame shorter than 3 s (a match) → no fire", !watchFire(2400, flame(35, 40, 4)));
+
+  // what used to raise false fire alarms
+  const face = (cx, cy, c) => (x, y) => ((x - cx) ** 2 + ((y - cy) * 0.8) ** 2 < 100 ? c : null);
+  check("camera: a face moving side to side (warm light) → no fire", !watchFire(8000, (x, y, s) => face(40 + 6 * Math.sin(s.k / 2), 25, [225, 180, 150])(x, y)));
+  check("camera: a face in a very orange light, moving → no fire", !watchFire(8000, (x, y, s) => face(40 + 4 * Math.sin(s.k / 2), 25 + 2 * Math.cos(s.k / 3), [250, 150, 70])(x, y)));
+  check("camera: the same orange face is left out when the body model sees it", !watchFire(8000, (x, y, s) => face(40 + Math.round(s.j * 2), 25, [250, 150, 70])(x, y), () => [{ x0: 0.3, y0: 0.15, x1: 0.7, y1: 0.75 }]));
+  check("camera: an orange shirt walking past → no fire", !watchFire(8000, (x, y, s) => (Math.abs(x - (s.k * 2 - 10)) < 8 && y > 25 && y < 55 ? [240, 130, 40] : null)));
+  check("camera: an orange ball swinging back and forth → no fire", !watchFire(8000, (x, y, s) => ((x - 40 - 10 * Math.sin(s.k / 1.5)) ** 2 + (y - 30) ** 2 < 30 ? [245, 140, 30] : null)));
+  check("camera: skin, wood and a warm lamp, still → no fire", !watchFire(8000, (x, y) => (x < 20 && y < 30 ? [225, 180, 150] : x > 60 && y > 40 ? [200, 140, 90] : x > 35 && x < 42 && y < 8 ? [255, 240, 200] : null)));
+  const fd2 = createFireDetector(W, H); let fire = false;
   for (let t = 0; t <= 5000; t += 125) fire = fd2.push(t, frame((x, y) => (x > 30 && x < 40 && y > 30 && y < 42 ? [255, 160, 40] : [70, 70, 80]))).fire || fire;
   check("camera: steady orange poster → no fire", !fire);
   const fd3 = createFireDetector(W, H); fire = false;
@@ -77,6 +103,8 @@ export async function run() {
   // sounds and rooms
   const sg = soundGroups([{ categoryName: "Smoke detector, smoke alarm", score: 0.62 }, { categoryName: "Speech", score: 0.2 }]);
   check("sound: smoke alarm label → alarm group", sg.alarm === 0.62 && sg.top.name.startsWith("Smoke"));
+  const beep = soundGroups([{ categoryName: "Alarm", score: 0.7 }, { categoryName: "Buzzer", score: 0.6 }, { categoryName: "Siren", score: 0.6 }]);
+  check("sound: a phone alarm, a buzzer or a siren outside → not a fire alarm", beep.alarm === 0);
   const rooms = [{ name: "Bedroom", embs: [[1, 0, 0.2]] }, { name: "Kitchen", embs: [[0, 1, 0.1]] }];
   check("room: closest taught room is found", matchRoom([0.9, 0.1, 0.2], rooms).name === "Bedroom");
   check("room: an unknown place is not forced into a room", matchRoom([0, 0, 1], rooms).name === null);

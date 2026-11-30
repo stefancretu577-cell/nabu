@@ -15,9 +15,10 @@
       (high-passed acceleration RMS > 2.5 m/s² for ≥ 2 s).
    3. Camera shake (laptops, no accelerometer): the whole picture shifts back and forth ≥ 1.5 px (of 80) with ≥ 4
       direction changes in 2 s.
-   4. Fire (camera): flame-coloured pixels that also flicker (the classic colour + flicker cue of video fire detection),
-      ≥ 0.2 % of the picture for ≥ 3 s. A whole-picture colour change (lights, sunset) is ignored.
-   5. Sounds (YAMNet / AudioSet labels): smoke or fire alarm, crash / glass / explosion, thud, scream. */
+   4. Fire (camera): a bright orange-yellow patch (little blue, brighter than the room) that stays in place while its
+      shape flickers, for ≥ 3 s. Skin, wood, lamps, a moving face or an orange shirt walking past do not count; faces
+      and hands found by the body model are left out. A whole-picture colour change (lights, sunset) is ignored.
+   5. Sounds (YAMNet / AudioSet labels): smoke or fire alarm (only those), crash / glass / explosion, thud, scream. */
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -129,30 +130,81 @@ export function createShakeDetector(o = {}) {
   };
 }
 
-/* ───────── 4. fire: flame colour + flicker ───────── */
-export const flameColour = (r, g, b) => r > 180 && r > g && g > b && r - b > 70 && g > 70;
+/* ───────── 4. fire: a bright flame-coloured patch that flickers in place ─────────
+   A flame is a light source: very red, bright, with little blue (orange to yellow), and brighter than the room around
+   it. Skin, wood and warm lamps have far more blue and are not light sources, so they do not count. A flame also stays
+   where it is while its shape keeps changing. A moving face, an orange shirt walking past or a swaying object moves as
+   a whole (its centre travels), so it does not count either. Faces and hands seen by the body model can be excluded.
+   An alarm needs one such patch for ≥ 3 s. */
+export const flameColour = (r, g, b) => r >= 220 && g >= 80 && r > g && b <= g * 0.7 && r - b >= 100;
 export function createFireDetector(w, h, o = {}) {
-  const C = { flick: 2, keepMs: 1500, minFrac: 0.002, maxFrac: 0.4, sustainMs: 3000, ...o };
-  const n = w * h, last = new Uint8Array(n), toggles = []; let since = null;
+  const C = { minPx: 4, maxFrac: 0.4, brighter: 40, sustainMs: 3000, lostMs: 600, link: 6, drift: 0.2, driftPx: 1.5, minChange: 0.15, ...o };
+  const n = w * h; let last = new Uint8Array(n), tracks = [];
   return {
-    push(t, rgba) {
-      let flame = 0, flicker = 0; const now = new Uint8Array(n);
-      for (let i = 0; i < n; i++) { const k = i * 4; now[i] = flameColour(rgba[k], rgba[k + 1], rgba[k + 2]) ? 1 : 0; flame += now[i]; }
-      const changed = []; for (let i = 0; i < n; i++) if (now[i] !== last[i]) changed.push(i);
-      toggles.push({ t, changed }); while (toggles.length && t - toggles[0].t > C.keepMs) toggles.shift();
-      const count = new Uint16Array(n); for (const tg of toggles) for (const i of tg.changed) count[i]++;
-      for (let i = 0; i < n; i++) if (count[i] >= C.flick && (now[i] || last[i])) flicker++;
-      last.set(now);
-      const fr = flicker / n, whole = flame / n > C.maxFrac;
-      if (fr >= C.minFrac && !whole) { if (since == null) since = t; } else since = null;
-      return { fire: since != null && t - since >= C.sustainMs, flameFrac: flame / n, flickerFrac: fr, for: since != null ? t - since : 0 };
+    // exclude: [{ x0, y0, x1, y1 }] in 0..1 picture coordinates (faces, hands) whose pixels are not looked at
+    push(t, rgba, exclude = []) {
+      const lum = new Float32Array(n), now = new Uint8Array(n);
+      for (let i = 0; i < n; i++) lum[i] = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2];
+      const median = Float32Array.from(lum).sort()[n >> 1];
+      const boxes = exclude.map((b) => [Math.floor(b.x0 * w), Math.floor(b.y0 * h), Math.ceil(b.x1 * w), Math.ceil(b.y1 * h)]);
+      let flame = 0;
+      for (let i = 0; i < n; i++) {
+        const k = i * 4, x = i % w, y = (i / w) | 0;
+        if (!flameColour(rgba[k], rgba[k + 1], rgba[k + 2]) || lum[i] < median + C.brighter) continue;
+        if (boxes.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1)) continue;
+        now[i] = 1; flame++;
+      }
+      // patches: 8-connected groups of flame pixels; for each, its size, centre and how much of it changed since last frame
+      const lab = new Int32Array(n).fill(-1), blobs = [];
+      for (let s = 0; s < n; s++) {
+        if (!now[s] || lab[s] >= 0) continue;
+        const st = [s]; lab[s] = blobs.length; let a = 0, sx = 0, sy = 0, ch = 0;
+        while (st.length) {
+          const i = st.pop(), x = i % w, y = (i / w) | 0; a++; sx += x; sy += y; if (!last[i]) ch++;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const X = x + dx, Y = y + dy, j = Y * w + X;
+            if ((dx || dy) && X >= 0 && X < w && Y >= 0 && Y < h && now[j] && lab[j] < 0) { lab[j] = blobs.length; st.push(j); }
+          }
+        }
+        blobs.push({ a, cx: sx / a, cy: sy / a, on: ch });
+      }
+      // pixels that went out since last frame, counted for the patch they were next to
+      for (let i = 0; i < n; i++) if (last[i] && !now[i]) {
+        const x = i % w, y = (i / w) | 0; let b = -1;
+        for (let dy = -1; dy <= 1 && b < 0; dy++) for (let dx = -1; dx <= 1 && b < 0; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && X < w && Y >= 0 && Y < h) b = lab[Y * w + X]; }
+        if (b >= 0) blobs[b].off = (blobs[b].off || 0) + 1;
+      }
+      last = now;
+      const whole = flame / n > C.maxFrac;
+      // follow each patch over time
+      const big = whole ? [] : blobs.filter((b) => b.a >= C.minPx), used = new Set();
+      for (const tr of tracks) {
+        const p = tr.hist[tr.hist.length - 1]; let best = -1, bd = C.link;
+        big.forEach((b, i) => { const d = Math.hypot(b.cx - p.cx, b.cy - p.cy); if (!used.has(i) && d < bd) { bd = d; best = i; } });
+        if (best >= 0) { used.add(best); const b = big[best]; tr.hist.push({ t, a: b.a, cx: b.cx, cy: b.cy, change: (b.on + (b.off || 0)) / b.a }); tr.seen = t; }
+      }
+      big.forEach((b, i) => { if (!used.has(i)) tracks.push({ start: t, seen: t, hist: [{ t, a: b.a, cx: b.cx, cy: b.cy, change: 1 }] }); });
+      tracks = tracks.filter((tr) => t - tr.seen <= C.lostMs);
+      // a fire: a patch seen for ≥ 3 s, whose centre stayed put, while its shape kept changing
+      let best = { for: 0, change: 0 };
+      for (const tr of tracks) {
+        while (tr.hist.length && t - tr.hist[0].t > C.sustainMs) tr.hist.shift();      // judge the last 3 s
+        const H = tr.hist, m = H.length; if (m < 3) continue;
+        const ma = H.reduce((s, p) => s + p.a, 0) / m, mx = H.reduce((s, p) => s + p.cx, 0) / m, my = H.reduce((s, p) => s + p.cy, 0) / m;
+        const drift = Math.max(...H.map((p) => Math.hypot(p.cx - mx, p.cy - my)));
+        const change = H.slice(1).reduce((s, p) => s + p.change, 0) / (m - 1);
+        const ok = drift <= C.drift * Math.sqrt(ma) + C.driftPx && change >= C.minChange;
+        if (!ok) { tr.start = t; continue; }     // moved as a whole, or not flickering: start counting again
+        if (t - tr.start > best.for) best = { for: t - tr.start, change };
+      }
+      return { fire: best.for >= C.sustainMs, flameFrac: flame / n, flickerFrac: best.change, for: best.for };
     },
   };
 }
 
 /* ───────── 5. sounds ───────── */
 const SOUND = {
-  alarm: ["Smoke detector, smoke alarm", "Fire alarm", "Alarm", "Siren", "Buzzer", "Civil defense siren"],
+  alarm: ["Smoke detector, smoke alarm", "Fire alarm"],          // only fire alarms: a ringtone, a microwave beep or a siren outside is not a fire
   crash: ["Smash, crash", "Glass", "Shatter", "Breaking", "Explosion", "Boom", "Crack"],
   thud: ["Thump, thud", "Thunk", "Slam", "Bang"],
   scream: ["Screaming", "Shout", "Yell"],

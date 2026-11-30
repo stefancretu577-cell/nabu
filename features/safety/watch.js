@@ -86,6 +86,7 @@ function tick() {
     const f = { t, person: !!lm && (P(11)?.v ?? 0) > 0.5 && (P(12)?.v ?? 0) > 0.5, nose: P(0), ls: P(11), rs: P(12), lh: P(23), rh: P(24) };
     const risk = (window.__nbmRisk) || {};
     const extra = { thud: recent("thud", 3000) || recent("crash", 3000), impact: recent("impact", 3000), eyesClosed: (risk.closedFor || 0) > 1500 || (risk.faintFor || 0) > 0 };
+    if (lm) { W.skin = skinBoxes(lm); W.skinAt = t; }
     const r = W.fall.push(f, extra);
     Object.assign(W.status, { person: f.person, fall: r.state, stillFor: r.stillFor || 0, posture: r.posture ? (r.down ? "down" : "upright") : null });
     if (f.person && t - W.lastPersonAt > 500) { W.lastPerson.getContext("2d").drawImage(v, 0, 0, 480, 360); W.lastPersonAt = t; }
@@ -94,12 +95,22 @@ function tick() {
   if (W.n % 2 === 0) {
     W.sctx.drawImage(v, 0, 0, 80, 60); const img = W.sctx.getImageData(0, 0, 80, 60).data, gray = new Float32Array(80 * 60);
     for (let i = 0; i < gray.length; i++) gray[i] = 0.299 * img[i * 4] + 0.587 * img[i * 4 + 1] + 0.114 * img[i * 4 + 2];
-    const fr = W.fire.push(t, img), sh = W.shake.push(t, profiles(gray, 80, 60));
+    const fr = W.fire.push(t, img, W.skin && t - W.skinAt < 1000 ? W.skin : []), sh = W.shake.push(t, profiles(gray, 80, 60));
     Object.assign(W.status, { flameFrac: fr.flameFrac, flicker: fr.flickerFrac, fireFor: fr.for, shake: sh.amp });
     if (fr.fire) hazard("fire", [`flickering flame colours for ${Math.round(fr.for / 1000)} s`]);
     if (sh.shaking) hazard("shaking", ["the whole picture is shaking"]);
   }
   if (W.n % 5 === 0) emit();
+}
+// the face (pose landmarks 0–10) and the hands (15–22) as boxes in 0..1: skin, never looked at for flames
+function skinBoxes(lm) {
+  const box = (ids, pad) => {
+    const p = ids.map((i) => lm[i]).filter((q) => q && (q.visibility ?? 1) > 0.3); if (!p.length) return null;
+    const xs = p.map((q) => q.x), ys = p.map((q) => q.y);
+    return { x0: Math.min(...xs) - pad, y0: Math.min(...ys) - pad * 1.4, x1: Math.max(...xs) + pad, y1: Math.max(...ys) + pad };
+  };
+  const sw = lm[11] && lm[12] ? Math.hypot(lm[11].x - lm[12].x, lm[11].y - lm[12].y) : 0.25;
+  return [box([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], sw * 0.45), box([15, 17, 19, 21], sw * 0.3), box([16, 18, 20, 22], sw * 0.3)].filter(Boolean);
 }
 const recent = (k, ms) => W.last[k] && performance.now() - W.last[k] < ms;
 
